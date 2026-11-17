@@ -11,6 +11,8 @@ Mistakes that cost Matheus a round trip, from a sweep of the chats between 2026-
 - **Installed build crashed** (2026-10-19, React #301). The cause was `try`/`catch` in `ChatView.tsx` (see `SKILL.md`). Only dev mode had been checked. *Rule:* if you touch `ChatView.tsx`, say the installed build was not tried.
 - **"Was that in the last rebuild?"** (2026-11-03 and 2026-11-04, twice). *Rule:* always end with the un-rebuilt list from `SKILL.md`, and say when a fix still needs a rebuild to show.
 
+- **T3 worktree based on official `main`** (2026-11-16, sign-in prompt). T3 made the chat's worktree from `origin/main`, which has none of the fork skills, so the change was built without reading them and had to be cherry-picked onto `custom`. *Rule:* in a T3 worktree, run `git merge-base --is-ancestor custom HEAD` before the first edit. If it fails, read this skill with `cat` and work in a `../t3code-wt-<name>` worktree from `custom`.
+
 ## Defaults Matheus wants (ask about these before building)
 
 - **Opt-in, not automatic** (2026-10-30). About half his chats need no Jira ticket. Anything that spends tokens or notifies him starts only when he clicks.
