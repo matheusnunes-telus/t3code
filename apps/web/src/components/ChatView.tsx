@@ -2617,7 +2617,8 @@ export default function ChatView(props: ChatViewProps) {
     void handleSwitchCheckoutToThread();
   };
   const handleRestoreThreadBranchStable = useStableCallback(handleRestoreThreadBranch);
-  const jiraSnapshot = useJiraSnapshot(isServerThread ? environmentId : null);
+  const jiraProjectEnabled = activeProjectSettings.settings.jiraProjectEnabled;
+  const jiraSnapshot = useJiraSnapshot(isServerThread && jiraProjectEnabled ? environmentId : null);
   const gcpSnapshot = useGcpSnapshot(isServerThread ? environmentId : null);
   const cloudLink = gcpLinkForProject(gcpSnapshot, activeThread?.projectId);
   const gcpDeployBannerItems = useGcpDeployBanners(
@@ -2635,7 +2636,7 @@ export default function ChatView(props: ChatViewProps) {
   const activeChatHasNoProject =
     activeProjectIsScratch || activeProject?.title === SCRATCH_PROJECT_TITLE;
   const jiraBannerItems = useJiraComposerBanners(
-    activeThreadShell?.environmentId ?? null,
+    jiraProjectEnabled ? (activeThreadShell?.environmentId ?? null) : null,
     activeThreadShell?.id ?? null,
     activeChatHasNoProject && !settings.jiraSuggestNoProject,
   );
@@ -3530,6 +3531,7 @@ export default function ChatView(props: ChatViewProps) {
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
+              jiraAvailable={jiraProjectEnabled}
               activeThreadTitle={filesTabActive ? "Files" : activeThread.title}
               activeThreadLinkOrigin={activeThreadShell?.linkOrigin?.label ?? null}
               activeProject={activeProject ?? null}

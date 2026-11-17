@@ -927,10 +927,12 @@ export const make = Effect.gen(function* () {
   )(function* (input) {
     if ((yield* selection) === null || input.message.trim().length === 0) return;
     const settings = yield* serverSettings.getSettings.pipe(Effect.option);
-    const mode =
+    const projectSettings =
       settings._tag === "None"
-        ? "ask"
-        : resolveProjectSettings(settings.value, input.projectId ?? null).settings.jiraSuggest;
+        ? null
+        : resolveProjectSettings(settings.value, input.projectId ?? null).settings;
+    if (projectSettings?.jiraProjectEnabled === false) return;
+    const mode = projectSettings?.jiraSuggest ?? "ask";
     if (mode === "off") return;
     if (
       input.noProject === true &&
@@ -1158,6 +1160,16 @@ export const make = Effect.gen(function* () {
       ),
       Effect.orElseSucceed(() => ""),
     );
+
+  const projectAllowsJira = Effect.fn("JiraService.projectAllowsJira")(function* (
+    projectId: ProjectId | null,
+  ) {
+    const settings = yield* serverSettings.getSettings.pipe(Effect.option);
+    return (
+      settings._tag === "None" ||
+      resolveProjectSettings(settings.value, projectId).settings.jiraProjectEnabled
+    );
+  });
 
   const threadContext = Effect.fn("JiraService.threadContext")(function* (threadId: ThreadId) {
     const records = yield* threads
@@ -1545,6 +1557,10 @@ export const make = Effect.gen(function* () {
     if ((yield* selection) === null) return;
     const settings = yield* serverSettings.getSettings.pipe(Effect.option);
     if (settings._tag === "Some" && !settings.value.jiraSuggestDoneOnSettle) return;
+    const records = yield* threads.getThreadRecords(input.threadId, []).pipe(Effect.option);
+    if (records._tag === "Some" && !(yield* projectAllowsJira(records.value.thread.projectId))) {
+      return;
+    }
     const current = yield* Ref.get(store);
     const at = yield* nowIso;
     for (const entry of current.links.filter((link) => link.threadId === input.threadId)) {
@@ -1630,6 +1646,7 @@ export const make = Effect.gen(function* () {
         }));
       }
       if (events.length === 0) continue;
+      if (!(yield* projectAllowsJira(records.value.thread.projectId))) continue;
       // The work isn't finished yet: the card comes when the chat is finished.
       if (merged && holdsForProd !== undefined && (yield* holdsForProd(records.value.thread))) {
         continue;

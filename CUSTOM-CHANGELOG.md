@@ -56,6 +56,7 @@ Last synced with the official `main`: 2026-11-12.
 - New tickets get a status when you create them from a chat, In Progress by default, or To Do.
 - When a pull request merges, the Jira update card also suggests a status, Done unless the model picks another. You can change it from the status badge on the card, or untick it.
 - "Suggest tickets for new chats" can be set per project, so a project with no Jira work can use Never.
+- "Use Jira in this project" under Threads > Jira turns Jira off for one project: its chats show no ticket chip or panel, get no suggestions, and draft no updates on merge or settle. Links stay saved. Turn it off at the environment level, then on per project, to use Jira only where you pick.
 - The "Likely ticket" card has a "Create new…" button, for when the suggested ticket isn't the right one.
 - A linked chat now drafts a Jira update only when its pull request merges, not when it opens. "Draft Jira updates when a pull request opens" under Threads > Jira turns the old behavior back on.
 - Settling a chat whose ticket is To Do or In Progress offers to move it to Done: the usual Jira update card (Status → Done) on that chat, plus a toast with "Open chat". Nothing is sent until you apply it. "Suggest Done when settling a chat" under Threads > Jira turns it off.
