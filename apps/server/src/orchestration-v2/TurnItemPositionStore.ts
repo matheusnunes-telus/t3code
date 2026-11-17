@@ -86,6 +86,7 @@ export const layer: Layer.Layer<TurnItemPositionStoreV2, never, SqlClient.SqlCli
                     SELECT MAX(ordinal) AS ordinal
                     FROM orchestration_v2_projection_turn_items
                     WHERE thread_id = ${threadId} AND run_id = ${runId}
+                      AND turn_item_id != ${turnItemId}
                   `.pipe(
                     Effect.map((rows) =>
                       rows[0]?.ordinal == null ? null : Math.floor(rows[0].ordinal / 1_000_000),

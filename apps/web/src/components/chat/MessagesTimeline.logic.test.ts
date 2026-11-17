@@ -5043,10 +5043,12 @@ describe("parent run waiting on foreground subagents", () => {
       supportsConversationRollback: false,
       ...(toolCallVisibility ? { toolCallVisibility } : {}),
     }).find((row) => row.id === "live-activity-row");
+  // The fork's step rail puts the live row on the running turn's rail.
   const thinking = {
     kind: "thinking",
     id: "live-activity-row",
     createdAt: DateTime.formatIso(at(0)),
+    onRail: true,
   };
 
   it("names the running children while the open run has done nothing since launching them", () => {
