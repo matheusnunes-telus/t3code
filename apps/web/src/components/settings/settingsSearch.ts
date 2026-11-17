@@ -921,6 +921,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["atlassian cloud id site url"],
   },
   {
+    id: "jira-project-enabled",
+    title: "Use Jira in this project",
+    to: "/settings/threads",
+    targetId: "jira",
+    scope: "project-defaults",
+    searchTerms: ["jira project enable disable turn off on ticket chip per project"],
+  },
+  {
     id: "jira-suggest",
     title: "Suggest tickets for new chats",
     to: "/settings/threads",

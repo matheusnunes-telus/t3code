@@ -2446,6 +2446,23 @@ export function ThreadsSettingsPanel() {
         {settings.jiraModelSelection !== null ? (
           <SettingsRow
             serverScoped
+            settingKeys={["jiraProjectEnabled"]}
+            {...searchableSetting("jira-project-enabled")}
+            description="Off hides the ticket chip and panel in this project's chats and skips its suggestions and drafted updates. Links stay saved. Turn it off for all projects here, then on for the ones you pick."
+            control={
+              <Switch
+                checked={settings.jiraProjectEnabled}
+                onCheckedChange={(checked) =>
+                  updateSettings({ jiraProjectEnabled: Boolean(checked) })
+                }
+                aria-label="Use Jira in this project"
+              />
+            }
+          />
+        ) : null}
+        {settings.jiraModelSelection !== null ? (
+          <SettingsRow
+            serverScoped
             settingKeys={["jiraSuggest"]}
             {...searchableSetting("jira-suggest")}
             description="What a new chat's first message does about Jira. Ask first shows a Find ticket button above the message box; a ticket key typed in the message links right away either way."

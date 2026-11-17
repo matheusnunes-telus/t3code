@@ -1231,6 +1231,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "sidebarAutoSettleKeepPullRequests",
   "continueThreadsAfterServerUpdate",
   "responseStreamingMode",
+  "jiraProjectEnabled",
   "jiraSuggest",
   "speechProjectCustomWords",
 ] as const;
@@ -1270,6 +1271,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
+  jiraProjectEnabled: Schema.optionalKey(Schema.Boolean),
   jiraSuggest: Schema.optionalKey(Schema.Literals(["ask", "always", "off"])),
   speechProjectCustomWords: Schema.optionalKey(SpeechCustomWords),
   providerInstances: Schema.optionalKey(
@@ -1612,6 +1614,8 @@ export const ServerSettings = Schema.Struct({
   ),
   /** The Atlassian site or cloud id; empty picks the first site the connector can reach. */
   jiraSite: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  /** Whether a project's chats use Jira at all; off hides its tickets and skips its suggestions and drafts. */
+  jiraProjectEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Whether a new chat's first message looks for its Jira ticket: after asking, always, or never. */
   jiraSuggest: Schema.Literals(["ask", "always", "off"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("ask" as const)),
@@ -2029,6 +2033,7 @@ export const ServerSettingsPatch = Schema.Struct({
   reviewGuideModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   jiraModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   jiraSite: Schema.optionalKey(TrimmedString),
+  jiraProjectEnabled: Schema.optionalKey(Schema.Boolean),
   jiraSuggest: Schema.optionalKey(Schema.Literals(["ask", "always", "off"])),
   jiraSuggestNoProject: Schema.optionalKey(Schema.Boolean),
   jiraUpdateOnPullRequestOpen: Schema.optionalKey(Schema.Boolean),

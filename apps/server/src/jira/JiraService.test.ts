@@ -228,7 +228,7 @@ const makeLayer = (
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           getThreadRecords: (_threadId, _records, options) =>
             Effect.succeed({
-              thread: { title: "Board export", pullRequests: [] },
+              thread: { title: "Board export", projectId: "board-project", pullRequests: [] },
               messages:
                 options?.messageRoles?.[0] === "user"
                   ? [{ text: "add an export button to the board agent" }]
@@ -618,6 +618,35 @@ describe("JiraService", () => {
     }),
   );
 
+  it.effect("offers nothing on settle in a project with Jira off", () =>
+    Effect.gen(function* () {
+      const calls = yield* Ref.make<ReadonlyArray<ConnectorAgentRun>>([]);
+      yield* Effect.gen(function* () {
+        const jira = yield* JiraService.JiraService;
+        yield* jira.command({ type: "sync" });
+        yield* waitFor(jira, (snapshot) => snapshot.sync.status === "ok");
+        yield* jira.command({ type: "link", threadId, key: "AIPR-1309", linked: true });
+        yield* jira.command({ type: "suggestDoneOnSettle", threadId });
+        const snapshot = yield* waitFor(jira, (current) => current.links.length === 1);
+        expect(snapshot.changeSets).toEqual([]);
+        expect(snapshot.notices).toEqual([]);
+      }).pipe(
+        Effect.provide(
+          makeLayer(
+            calls,
+            missingCli,
+            { value: "ok" },
+            {
+              projectSettingsOverrides: {
+                [ProjectId.make("board-project")]: { jiraProjectEnabled: false },
+              },
+            },
+          ),
+        ),
+      );
+    }),
+  );
+
   it.effect("offers Done when a chat is settled and its ticket is still open", () =>
     Effect.gen(function* () {
       const calls = yield* Ref.make<ReadonlyArray<ConnectorAgentRun>>([]);
@@ -659,11 +688,15 @@ describe("JiraService", () => {
     Effect.gen(function* () {
       const calls = yield* Ref.make<ReadonlyArray<ConnectorAgentRun>>([]);
       const quiet = ProjectId.make("quiet-project");
+      const noJira = ProjectId.make("no-jira-project");
       yield* Effect.gen(function* () {
         const jira = yield* JiraService.JiraService;
         yield* jira.command({ type: "sync" });
         yield* waitFor(jira, (snapshot) => snapshot.sync.status === "ok");
         yield* jira.onFirstMessage({ threadId, message: "fix buttons", projectId: quiet });
+        expect((yield* waitFor(jira, () => true)).suggestions).toEqual([]);
+        // A project with Jira off ignores even a typed ticket key.
+        yield* jira.onFirstMessage({ threadId, message: "fix AIPR-1309", projectId: noJira });
         expect((yield* waitFor(jira, () => true)).suggestions).toEqual([]);
 
         yield* jira.onFirstMessage({
@@ -680,7 +713,10 @@ describe("JiraService", () => {
             missingCli,
             { value: "ok" },
             {
-              projectSettingsOverrides: { [quiet]: { jiraSuggest: "off" } },
+              projectSettingsOverrides: {
+                [quiet]: { jiraSuggest: "off" },
+                [noJira]: { jiraProjectEnabled: false },
+              },
             },
           ),
         ),

@@ -32,6 +32,7 @@ function header(title: string) {
         activeThreadId={ThreadId.make("thread")}
         activeThreadTitle={title}
         isServerThread
+        jiraAvailable
         activeProject={null}
         parentThreadLink={null}
         onOpenThread={() => {}}
