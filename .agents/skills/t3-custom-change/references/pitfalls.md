@@ -27,6 +27,8 @@ Mistakes that cost Matheus a round trip, from a sweep of the chats between 2026-
 - **Three sidebar views** (2026-11-06, updated 2026-11-08). Plain and Legacy (project folders) are upstream's `Sidebar.tsx`; Projects, the one he uses, is the fork's `LegacySidebar.tsx` (upstream deleted that file in #21039, so it gets no upstream fixes). The dev app starts on Plain. *Rule:* add sidebar UI to both files, and pick each view with the switcher at the top of the sidebar before you check it.
 - **Screenshots he sends may show as "unavailable".** They are in `~/.t3/custom/userdata/attachments/`. Look there first.
 
+- **Dev server uses this chat's Claude config** (2026-11-17, MCP sign-in). A dev server started from a Personal Claude chat inherits `CLAUDE_CONFIG_DIR=~/.claude-personal`, so MCP servers and plugins from `~/.claude` never load. *Rule:* to test anything that depends on the default Claude config, start the dev server with `env -u CLAUDE_CONFIG_DIR`.
+
 ## Parallel chats
 
 - **Two chats on one feature** (2026-11-04, both reworking tab reordering). *Rule:* before you start, run `git worktree list` and `git branch -a`, and read the names. If another branch looks like the same area, tell Matheus before building.

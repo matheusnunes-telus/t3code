@@ -332,6 +332,7 @@ describe("ClientSettings notifications", () => {
     expect(decodeClientSettingsPatch({})).not.toHaveProperty("soundOnlyForCompletion");
     expect(decodeClientSettings({}).signInPromptEnabled).toBe(true);
     expect(decodeClientSettingsPatch({})).not.toHaveProperty("signInPromptEnabled");
+    expect(decodeClientSettings({}).mcpSignInPromptEnabled).toBe(true);
     expect(decodeClientSettingsPatch({})).not.toHaveProperty("notificationMode");
   });
 });

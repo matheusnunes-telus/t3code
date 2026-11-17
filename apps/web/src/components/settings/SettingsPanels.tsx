@@ -505,6 +505,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.signInPromptEnabled !== DEFAULT_UNIFIED_SETTINGS.signInPromptEnabled
       ? ["Sign-in prompt"]
       : []),
+    ...(settings.mcpSignInPromptEnabled !== DEFAULT_UNIFIED_SETTINGS.mcpSignInPromptEnabled
+      ? ["MCP sign-in prompt"]
+      : []),
     ...(settings.sidebarViews.join() === DEFAULT_UNIFIED_SETTINGS.sidebarViews.join()
       ? []
       : ["Sidebar views"]),
@@ -695,6 +698,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       soundOnlyForCompletion: DEFAULT_UNIFIED_SETTINGS.soundOnlyForCompletion,
       signInPromptEnabled: DEFAULT_UNIFIED_SETTINGS.signInPromptEnabled,
+      mcpSignInPromptEnabled: DEFAULT_UNIFIED_SETTINGS.mcpSignInPromptEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
       diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
@@ -876,6 +880,22 @@ export function GeneralSettingsPanel() {
               checked={settings.signInPromptEnabled}
               onCheckedChange={(checked) => updateSettings({ signInPromptEnabled: checked })}
               aria-label="Ask to sign in again when a login expires"
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("mcp-sign-in-prompt")}
+          description={
+            <T>
+              When an MCP server in a Claude chat needs an OAuth sign-in, a Sign in button above
+              the composer opens its login page and reconnects it in the same chat.
+            </T>
+          }
+          control={
+            <Switch
+              checked={settings.mcpSignInPromptEnabled}
+              onCheckedChange={(checked) => updateSettings({ mcpSignInPromptEnabled: checked })}
+              aria-label="Offer to sign in to MCP servers"
             />
           }
         />

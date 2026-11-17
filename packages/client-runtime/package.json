@@ -535,6 +535,10 @@
       "types": "./src/state/mcpApps.ts",
       "default": "./src/state/mcpApps.ts"
     },
+    "./state/mcp-sign-in": {
+      "types": "./src/state/mcpSignIn.ts",
+      "default": "./src/state/mcpSignIn.ts"
+    },
     "./source-control-clients": {
       "types": "./src/sourceControlClients.ts",
       "default": "./src/sourceControlClients.ts"

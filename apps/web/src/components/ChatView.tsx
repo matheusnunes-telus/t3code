@@ -21,6 +21,7 @@ import { usePullRequestLinking } from "../hooks/usePullRequestLinking";
 import { useComposerSelection } from "./chat/useComposerSelection";
 import { useComposerFocus } from "./chat/useComposerFocus";
 import { useProjectCloneBanner } from "./chat/useProjectCloneBanner";
+import { useMcpSignInBanner } from "./chat/useMcpSignInBanner";
 import { useAttachmentPreviewHandoff } from "./chat/useAttachmentPreviewHandoff";
 import {
   applyOptimisticUserMessagesAction,
@@ -1411,6 +1412,11 @@ export default function ChatView(props: ChatViewProps) {
     conversationProviderStatus !== null &&
     conversationProviderStatus.supportsConversationRollback !== false;
   const phase = derivePhase(activeRuntime);
+  const mcpSignInBannerItems = useMcpSignInBanner({
+    environmentId: isServerThread ? (serverThread?.environmentId ?? null) : null,
+    threadId: isServerThread ? (serverThread?.id ?? null) : null,
+    phase,
+  });
   const serverThreadId = serverThread?.id;
   const serverThreadEnvironmentId = serverThread?.environmentId;
   const setThreadError = makeThreadErrorSetter({
@@ -2798,6 +2804,7 @@ export default function ChatView(props: ChatViewProps) {
         ...limitRecoveryItems,
         ...extensionStatusItems,
         ...usageLimitsItems,
+        ...mcpSignInBannerItems,
         ...projectCloneItems,
         ...freshSessionItems,
         ...systemComposerBannerItems,
@@ -2813,6 +2820,7 @@ export default function ChatView(props: ChatViewProps) {
       ...limitRecoveryItems,
       ...extensionStatusItems,
       ...usageLimitsItems,
+      ...mcpSignInBannerItems,
       ...projectCloneItems,
       ...freshSessionItems,
       ...systemComposerBannerItems,

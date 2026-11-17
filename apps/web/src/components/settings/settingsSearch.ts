@@ -730,6 +730,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["login expired sign in auth claude codex terminal notification"],
   },
   {
+    id: "mcp-sign-in-prompt",
+    title: "Offer to sign in to MCP servers",
+    to: "/settings/general",
+    searchTerms: ["mcp server oauth login sign in needs authentication connector plugin"],
+  },
+  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",

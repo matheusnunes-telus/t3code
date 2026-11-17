@@ -691,6 +691,10 @@ export interface ClaudeAgentSdkQuerySession {
     { readonly contents: ReadonlyArray<unknown> },
     ClaudeAgentSdkQueryRunnerError
   >;
+  /** Starts a server's OAuth flow; the reply carries `authUrl` before the user finishes. */
+  readonly mcpAuthenticate: (
+    server: string,
+  ) => Effect.Effect<unknown, ClaudeAgentSdkQueryRunnerError>;
   /** Runs an MCP tool without a model turn and returns the server's raw `CallToolResult`. */
   readonly callMcpTool: (input: {
     readonly tool: string;
@@ -889,7 +893,7 @@ function closeClaudeQuery(queryRuntime: ClaudeQuery) {
 async function sendClaudeControlRequest(
   queryRuntime: ClaudeQuery,
   request: {
-    readonly subtype: "mcp_call" | "list_permission_rules" | "rename_session";
+    readonly subtype: "mcp_call" | "list_permission_rules" | "rename_session" | "mcp_authenticate";
     readonly [key: string]: unknown;
   },
 ): Promise<unknown> {
@@ -927,6 +931,19 @@ const CLAUDE_MCP_APP_CAPTURE_TIMEOUT = "20 seconds";
 
 function claudeSupportsMcpApps(capabilities: ReadonlySet<string>): boolean {
   return CLAUDE_MCP_APP_CAPABILITIES.every((capability) => capabilities.has(capability));
+}
+
+/** claude.ai connectors report needs-auth at startup while still signed in, and sign in on claude.ai. */
+export function claudeMcpServersNeedingSignIn(
+  statuses: ReadonlyArray<ClaudeMcpServerStatus>,
+): ReadonlyArray<string> {
+  return statuses
+    .filter((status) => status.status === "needs-auth" && status.scope !== "claudeai")
+    .map((status) => status.name);
+}
+
+export function claudeMcpSignInUrl(reply: unknown): string | null {
+  return Predicate.isObject(reply) && typeof reply.authUrl === "string" ? reply.authUrl : null;
 }
 
 // Claude Code routes `mcp__a__b__tool` to server `a` even when `a__b` is connected, so either prefix is ambiguous.
@@ -1860,6 +1877,16 @@ export const layerQueryRunner: Layer.Layer<
           Effect.tryPromise({
             try: () => queryRuntime.readMcpResource(server, uri),
             catch: (cause) => queryRunnerError(cause, "readMcpResource"),
+          }),
+        mcpAuthenticate: (server) =>
+          Effect.tryPromise({
+            // Missing from the SDK's public types, but the CLI has handled it since 2.1.
+            try: () =>
+              sendClaudeControlRequest(queryRuntime, {
+                subtype: "mcp_authenticate",
+                serverName: server,
+              }),
+            catch: (cause) => queryRunnerError(cause, "mcpAuthenticate"),
           }),
         callMcpTool: (call) =>
           Effect.tryPromise({
@@ -8629,6 +8656,28 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           return { liveQuery, statuses };
         });
 
+        const mcpSignInQuery = Effect.fn("ClaudeAdapterV2.mcpSignInQuery")(function* (
+          providerThread: OrchestrationV2ProviderThread,
+        ) {
+          const liveQuery = yield* Ref.get(queryContext);
+          if (
+            liveQuery === null ||
+            liveQuery.stopping ||
+            liveQuery.nativeThreadId !== providerThread.nativeThreadRef?.nativeId
+          ) {
+            return yield* new ProviderAdapter.ProviderAdapterSessionStoppedError({
+              driver: CLAUDE_PROVIDER,
+            });
+          }
+          return liveQuery.query;
+        });
+        const mcpSignInFailure = (detail: string) => (cause: unknown) =>
+          new ProviderAdapter.ProviderAdapterProtocolError({
+            driver: CLAUDE_PROVIDER,
+            detail,
+            cause,
+          });
+
         /** Reads an app tool's `ui://` document into an attachment; a plain tool row is the fallback. */
         const captureClaudeMcpApp = Effect.fn("ClaudeAdapterV2.captureMcpApp")(
           function* (input: {
@@ -14166,6 +14215,27 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                       }),
                   ),
                 );
+            }),
+          },
+          mcpSignIn: {
+            serversNeedingSignIn: Effect.fn("ClaudeAdapterV2.mcpServersNeedingSignIn")(
+              function* ({ providerThread }) {
+                const query = yield* mcpSignInQuery(providerThread);
+                const statuses = yield* query.mcpServerStatus.pipe(
+                  Effect.mapError(mcpSignInFailure("Failed to read Claude MCP server status.")),
+                );
+                return claudeMcpServersNeedingSignIn(statuses);
+              },
+            ),
+            startSignIn: Effect.fn("ClaudeAdapterV2.startMcpSignIn")(function* ({
+              providerThread,
+              server,
+            }) {
+              const query = yield* mcpSignInQuery(providerThread);
+              const reply = yield* query
+                .mcpAuthenticate(server)
+                .pipe(Effect.mapError(mcpSignInFailure("Claude could not start the MCP sign-in.")));
+              return { authUrl: claudeMcpSignInUrl(reply) };
             }),
           },
           applyModelSelection: Effect.fn("ClaudeAdapterV2.applyModelSelection")(function* ({

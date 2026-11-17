@@ -424,6 +424,7 @@ export const ClientSettingsSchema = Schema.Struct({
   inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   soundOnlyForCompletion: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   signInPromptEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  mcpSignInPromptEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   hideSnoozedTabs: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   diffColorScheme: DiffColorScheme.pipe(
     Schema.withDecodingDefault(Effect.succeed("red-green" as const)),
@@ -2138,6 +2139,7 @@ export const ClientSettingsPatch = Schema.Struct({
   inAppNotificationsEnabled: Schema.optionalKey(Schema.Boolean),
   soundOnlyForCompletion: Schema.optionalKey(Schema.Boolean),
   signInPromptEnabled: Schema.optionalKey(Schema.Boolean),
+  mcpSignInPromptEnabled: Schema.optionalKey(Schema.Boolean),
   hideSnoozedTabs: Schema.optionalKey(Schema.Boolean),
   diffColorScheme: Schema.optionalKey(DiffColorScheme),
   chatWidth: Schema.optionalKey(ChatWidth),
