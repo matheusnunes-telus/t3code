@@ -456,6 +456,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
   },
   {
+    id: "hide-snoozed-tabs",
+    title: "Hide snoozed tabs",
+    to: "/settings/threads",
+    searchTerms: ["snooze tab strip top bar hide wake later"],
+  },
+  {
     id: "snooze-limited-threads",
     title: "Snooze until limits reset",
     to: "/settings/threads",

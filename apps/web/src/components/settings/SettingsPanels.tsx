@@ -2079,6 +2079,27 @@ export function ThreadsSettingsPanel() {
       {!isProjectScope ? (
         <SettingsSection id="snooze" title="Snooze">
           <SnoozePresetsRow />
+          <SettingsRow
+            {...searchableSetting("hide-snoozed-tabs")}
+            description="Hide a snoozed chat's tab until it wakes. The chat you have open keeps its tab. Applies to this device."
+            resetAction={
+              settings.hideSnoozedTabs !== DEFAULT_UNIFIED_SETTINGS.hideSnoozedTabs ? (
+                <SettingResetButton
+                  label="hide snoozed tabs"
+                  onClick={() =>
+                    updateSettings({ hideSnoozedTabs: DEFAULT_UNIFIED_SETTINGS.hideSnoozedTabs })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.hideSnoozedTabs}
+                onCheckedChange={(checked) => updateSettings({ hideSnoozedTabs: checked })}
+                aria-label="Hide snoozed tabs"
+              />
+            }
+          />
         </SettingsSection>
       ) : null}
 

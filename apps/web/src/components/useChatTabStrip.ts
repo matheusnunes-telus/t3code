@@ -1,5 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 
 import { groupTabs, SCRATCH_TAB_GROUP_ID } from "../chatTabGroups";
 import { useChatTabsStore } from "../chatTabsStore";
@@ -10,9 +11,11 @@ import {
 } from "../composerDraftStore";
 import { useDraftTabsStore } from "../draftTabsStore";
 import { filesTabTitle, useFilesTabsStore } from "../filesTabsStore";
+import { useClientSettings } from "../hooks/useSettings";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { useProjects, useThreadShells } from "../state/entities";
 import { useEnvironments } from "../state/environments";
+import { useSnoozeWakeClock } from "./Sidebar.logic";
 
 /**
  * What the tab strip shows, in order: the project groups, then the unsent drafts. The top bar
@@ -26,6 +29,8 @@ export function useChatTabStrip() {
   const threads = useThreadShells();
   const projects = useProjects();
   const routeTarget = useThreadRouteTarget();
+  const hideSnoozedTabs = useClientSettings((settings) => settings.hideSnoozedTabs);
+  const snoozeClock = new Date(useSnoozeWakeClock(threads)).toISOString();
   const filesTabsByDraftId = useFilesTabsStore((state) => state.tabsByDraftId);
   const draftThreadsByThreadKey = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
   const routeIsFilesTab =
@@ -89,9 +94,19 @@ export function useChatTabStrip() {
     }),
   );
 
+  // Snoozed chats keep their tab in the store but leave the strip until they wake.
+  // The open chat keeps its tab, so the strip still shows where you are.
+  const visibleTabs = hideSnoozedTabs
+    ? tabs.filter((tab) => {
+        if (tab.threadKey === activeThreadKey) return true;
+        const thread = threadByKey.get(tab.threadKey);
+        return !thread || !effectiveSnoozed(thread, { now: snoozeClock });
+      })
+    : tabs;
+
   // One group per project; chats without a project (the scratch project) are their own group.
   const tabGroups = groupTabs(
-    tabs.map((tab) => {
+    visibleTabs.map((tab) => {
       const thread = threadByKey.get(tab.threadKey);
       const files = thread ? undefined : filesTabByThreadKey.get(tab.threadKey);
       const projectRef = thread ?? files?.session;
@@ -134,6 +149,7 @@ export function useChatTabStrip() {
 
   return {
     tabGroups,
+    visibleTabs,
     draftTabs,
     activeThreadKey,
     routeDraftId,

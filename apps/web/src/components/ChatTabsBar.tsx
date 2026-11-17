@@ -281,6 +281,7 @@ export function ChatTabsBar() {
   const { resolvedTheme } = useTheme();
   const {
     tabGroups,
+    visibleTabs,
     draftTabs,
     activeThreadKey,
     routeDraftId,
@@ -334,7 +335,7 @@ export function ChatTabsBar() {
       recentCycleRef.current ??
       startRecentTabCycle(
         recentTabKeysRef.current,
-        useChatTabsStore.getState().tabs.map((tab) => tab.threadKey),
+        visibleTabs.map((tab) => tab.threadKey),
         activeThreadKey,
       );
     const cycle = stepRecentTabCycle(started, direction);
@@ -360,6 +361,12 @@ export function ChatTabsBar() {
     };
   }, [finishRecentCycle]);
 
+  // Closing a tab lands on its visible neighbor, never on a hidden snoozed chat.
+  const visibleNeighbor = (threadKey: string) => {
+    const index = visibleTabs.findIndex((tab) => tab.threadKey === threadKey);
+    const remaining = visibleTabs.filter((tab) => tab.threadKey !== threadKey);
+    return (remaining[index] ?? remaining[index - 1])?.threadKey ?? null;
+  };
   // An open tab means an unsettled chat: closing the tab settles it, and reopening it undoes that.
   const settleTabThread = (threadKey: string) => {
     const ref = parseScopedThreadKey(threadKey);
@@ -373,7 +380,8 @@ export function ChatTabsBar() {
     const ref = parseScopedThreadKey(threadKey);
     cancelFinishing(threadKey);
     if (!ref) return;
-    const next = closeTab(threadKey);
+    const next = visibleNeighbor(threadKey);
+    closeTab(threadKey);
     void settleThread(ref, { suggestJiraDone: false });
     if (threadKey === activeThreadKey) void navigateToThreadKey(next);
   });
@@ -389,15 +397,14 @@ export function ChatTabsBar() {
   const handleCloseTab = (threadKey: string) => {
     const files = filesTabByThreadKey.get(threadKey);
     if (files) {
-      const index = tabs.findIndex((tab) => tab.threadKey === threadKey);
-      const remaining = tabs.filter((tab) => tab.threadKey !== threadKey);
-      const next = (remaining[index] ?? remaining[index - 1])?.threadKey ?? null;
+      const next = visibleNeighbor(threadKey);
       void closeFilesTab(files.draftId, filesTabCwd(files)).then((closed) => {
         if (closed && threadKey === activeThreadKey) void navigateToThreadKey(next);
       });
       return;
     }
-    const next = closeTab(threadKey);
+    const next = visibleNeighbor(threadKey);
+    closeTab(threadKey);
     settleTabThread(threadKey);
     if (threadKey === activeThreadKey) void navigateToThreadKey(next);
   };
@@ -405,7 +412,7 @@ export function ChatTabsBar() {
   const handleCloseDraftTab = (draftId: DraftId) => {
     useDraftTabsStore.getState().remove(draftId);
     if (draftId !== routeDraftId) return;
-    const lastTab = useChatTabsStore.getState().tabs.at(-1);
+    const lastTab = visibleTabs.at(-1);
     if (lastTab) {
       void navigateToThreadKey(lastTab.threadKey);
       return;
