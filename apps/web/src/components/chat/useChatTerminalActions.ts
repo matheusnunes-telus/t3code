@@ -13,6 +13,7 @@ import {
   AuthTerminalOperateScope,
   type EnvironmentId,
   type ProjectScript,
+  type ProviderInstanceId,
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -203,6 +204,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     options?: {
       cwd?: string;
       env?: Record<string, string>;
+      providerInstanceId?: ProviderInstanceId;
       worktreePath?: string | null;
       preferNewTerminal?: boolean;
       rememberAsLastInvoked?: boolean;
@@ -257,6 +259,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       location: { cwd: targetCwd, worktreePath: targetWorktreePath },
       stopOnSettle: script.stopOnSettle ?? false,
       ...(options?.env ? { extraEnv: options.env } : {}),
+      ...(options?.providerInstanceId ? { providerInstanceId: options.providerInstanceId } : {}),
     });
     if (!launched) return;
     const targetTerminalId = launched.terminalId;

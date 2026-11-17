@@ -86,3 +86,4 @@ Last synced with the official `main`: 2026-11-12.
 - The thread details panel starts closed.
 - Chats without a project no longer show the "link a Jira ticket" suggestion, including older chats in `~/.t3/scratch`. "Suggest tickets in No project chats" under Threads > Jira turns it back on. Updates for a ticket you linked by hand still show there.
 - New setting, "Sound only when a thread finishes" (Settings → General → Notifications). With it on, the alert sound plays only for a finished thread, not for input, approval, failure or pull request alerts. Off by default.
+- When a Claude login expires mid-turn, the chat shows "Sign-in expired" with a Sign in button that runs `claude auth login` in a terminal, using the same `CLAUDE_CONFIG_DIR` as the thread. The toast or desktop alert for that thread says "Sign-in expired" instead of "Thread failed". "Ask to sign in again when a login expires" (Settings → General → Notifications) turns it off. On by default.

@@ -8,6 +8,7 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { PROVIDER_SIGN_IN_REQUIRED_CODE } from "@t3tools/shared/orchestrationV2ThreadError";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import { latestPullRequestNotice } from "@t3tools/shared/threadPullRequests";
 import * as Option from "effect/Option";
@@ -233,7 +234,10 @@ export function startThreadNotifications(
           : status === "limited"
             ? "Usage limit reached"
             : status === "failed"
-              ? "Thread failed"
+              ? state.raw.lastErrorCode === PROVIDER_SIGN_IN_REQUIRED_CODE &&
+                getClientSettings().signInPromptEnabled
+                ? "Sign-in expired"
+                : "Thread failed"
               : status === "request"
                 ? "Guest request"
                 : "Input needed";

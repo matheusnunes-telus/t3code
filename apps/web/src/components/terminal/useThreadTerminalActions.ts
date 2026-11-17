@@ -1,6 +1,7 @@
 import {
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
+  type ProviderInstanceId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
@@ -87,6 +88,7 @@ export function useThreadTerminalActions(threadRef: ScopedThreadRef | null) {
     readonly terminalId?: string;
     readonly location?: TerminalLaunchLocation | null;
     readonly extraEnv?: Record<string, string>;
+    readonly providerInstanceId?: ProviderInstanceId;
     readonly stopOnSettle?: boolean;
     readonly size?: { readonly cols: number; readonly rows: number };
   }) => {
@@ -108,6 +110,7 @@ export function useThreadTerminalActions(threadRef: ScopedThreadRef | null) {
           ...(input.extraEnv ? { extraEnv: input.extraEnv } : {}),
         }),
         ...input.size,
+        ...(input.providerInstanceId ? { providerInstanceId: input.providerInstanceId } : {}),
         ...(input.stopOnSettle !== undefined ? { stopOnSettle: input.stopOnSettle } : {}),
       },
     });

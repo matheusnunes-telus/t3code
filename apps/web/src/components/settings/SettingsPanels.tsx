@@ -496,6 +496,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.soundOnlyForCompletion !== DEFAULT_UNIFIED_SETTINGS.soundOnlyForCompletion
       ? ["Sound only when finished"]
       : []),
+    ...(settings.signInPromptEnabled !== DEFAULT_UNIFIED_SETTINGS.signInPromptEnabled
+      ? ["Sign-in prompt"]
+      : []),
     ...(settings.sidebarViews.join() === DEFAULT_UNIFIED_SETTINGS.sidebarViews.join()
       ? []
       : ["Sidebar views"]),
@@ -679,6 +682,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       soundOnlyForCompletion: DEFAULT_UNIFIED_SETTINGS.soundOnlyForCompletion,
+      signInPromptEnabled: DEFAULT_UNIFIED_SETTINGS.signInPromptEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
       diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
@@ -835,6 +839,22 @@ export function GeneralSettingsPanel() {
               checked={settings.soundOnlyForCompletion}
               onCheckedChange={(checked) => updateSettings({ soundOnlyForCompletion: checked })}
               aria-label="Sound only when a thread finishes"
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("sign-in-prompt")}
+          description={
+            <T>
+              When an agent's login expires, the chat shows a Sign in button that runs its login in
+              a terminal, and the alert says the sign-in expired.
+            </T>
+          }
+          control={
+            <Switch
+              checked={settings.signInPromptEnabled}
+              onCheckedChange={(checked) => updateSettings({ signInPromptEnabled: checked })}
+              aria-label="Ask to sign in again when a login expires"
             />
           }
         />

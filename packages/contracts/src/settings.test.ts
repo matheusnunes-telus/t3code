@@ -310,6 +310,8 @@ describe("ClientSettings notifications", () => {
     expect(decodeClientSettingsPatch({})).not.toHaveProperty("inAppNotificationsEnabled");
     expect(decodeClientSettings({}).soundOnlyForCompletion).toBe(false);
     expect(decodeClientSettingsPatch({})).not.toHaveProperty("soundOnlyForCompletion");
+    expect(decodeClientSettings({}).signInPromptEnabled).toBe(true);
+    expect(decodeClientSettingsPatch({})).not.toHaveProperty("signInPromptEnabled");
     expect(decodeClientSettingsPatch({})).not.toHaveProperty("notificationMode");
   });
 });

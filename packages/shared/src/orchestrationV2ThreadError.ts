@@ -11,6 +11,9 @@ type FailureScanTurnItem =
   | ErrorTurnItem
   | { readonly type: Exclude<OrchestrationV2TurnItem["type"], "error"> };
 
+/** A turn failed because the provider's login expired; signing in again fixes it. */
+export const PROVIDER_SIGN_IN_REQUIRED_CODE = "sign_in_required";
+
 export function latestRootProviderFailure(
   run: OrchestrationV2Run | null,
   turnItems: ReadonlyArray<FailureScanTurnItem>,

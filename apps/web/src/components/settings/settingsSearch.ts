@@ -712,6 +712,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["notification sound alert quiet silent intermediate input approval failure"],
   },
   {
+    id: "sign-in-prompt",
+    title: "Ask to sign in again when a login expires",
+    to: "/settings/general",
+    searchTerms: ["login expired sign in auth claude codex terminal notification"],
+  },
+  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",

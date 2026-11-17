@@ -42,6 +42,7 @@ import { useQueuedRunEdit } from "./chat/useQueuedRunEdit";
 import { recallCheckoutIsRepo, rememberCheckoutIsRepo } from "./ChatView.logic";
 import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnvironments";
 import { useStableCallback } from "../hooks/useStableCallback";
+import { resolveOnboardingProviderLoginCommand } from "../onboarding/providerReadiness.logic";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
@@ -1962,6 +1963,39 @@ export default function ChatView(props: ChatViewProps) {
     setTerminalUiLaunchContext,
     setThreadError,
   });
+  // Runs the CLI's login under the instance's env, so it signs in the account the thread uses.
+  const signInPromptEnabled = useClientSettings((settings) => settings.signInPromptEnabled);
+  const providerSignInCommand =
+    signInPromptEnabled &&
+    canOperateTerminal &&
+    serverConfig !== null &&
+    conversationProviderStatus !== null &&
+    (conversationProviderStatus.driver === "claudeAgent" ||
+      conversationProviderStatus.driver === "codex")
+      ? resolveOnboardingProviderLoginCommand(
+          conversationProviderStatus,
+          serverConfig.settings,
+          serverConfig.environment.platform.os,
+        )
+      : null;
+  const signInToProviderStable = useStableCallback(() => {
+    if (providerSignInCommand === null || conversationProviderStatus === null) return;
+    void runProjectScriptStable(
+      {
+        id: "provider-sign-in",
+        name: "Sign in",
+        command: providerSignInCommand,
+        icon: "play",
+        runOnWorktreeCreate: false,
+      },
+      {
+        preferNewTerminal: true,
+        rememberAsLastInvoked: false,
+        shellHistory: "preserve",
+        providerInstanceId: conversationProviderStatus.instanceId,
+      },
+    );
+  });
   const {
     saveProjectScript: saveProjectScriptStable,
     updateProjectScript: updateProjectScriptStable,
@@ -3546,6 +3580,7 @@ export default function ChatView(props: ChatViewProps) {
               threadErrorCode={
                 threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
               }
+              onSignIn={providerSignInCommand === null ? null : signInToProviderStable}
               threadErrorBannerKey={threadErrorBannerKey}
               setThreadError={setThreadError}
               setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
@@ -3790,7 +3825,9 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThread={activeThread}
                                 activeThreadShell={activeThreadShell}
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
-                                threadSyncPhase={activeEnvironmentUnavailable ? null : threadSyncPhase}
+                                threadSyncPhase={
+                                  activeEnvironmentUnavailable ? null : threadSyncPhase
+                                }
                                 contextWindowEntries={serverVisibleTurnItems}
                                 contextWindowLiveUsage={activeThreadLiveTokenUsage}
                                 contextWindowProviderThread={activeProviderThread}

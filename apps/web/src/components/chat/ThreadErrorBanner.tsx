@@ -4,12 +4,13 @@ import {
   CHATGPT_WORKSPACE_ADMIN_REQUEST,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
 } from "@t3tools/shared/usageLimits";
+import { PROVIDER_SIGN_IN_REQUIRED_CODE } from "@t3tools/shared/orchestrationV2ThreadError";
 import { memo } from "react";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { CircleAlertIcon, XIcon } from "lucide-react";
+import { CircleAlertIcon, TerminalIcon, XIcon } from "lucide-react";
 import { OpenAI } from "../Icons";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { ExpandableText } from "../settings/ExpandableText";
@@ -74,13 +75,17 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
   onDismiss,
   errorClass,
   errorCode,
+  onSignIn,
 }: {
   error: string | null;
   errorClass?: OrchestrationV2ProviderFailureClass | null;
   errorCode?: string | null;
   onDismiss?: () => void;
+  /** Absent when the prompt is off or this client cannot run the provider's login command. */
+  onSignIn?: (() => void) | null;
 }) {
   if (!error) return null;
+  const signInRequired = errorCode === PROVIDER_SIGN_IN_REQUIRED_CODE && Boolean(onSignIn);
   const workspaceLimit = errorCode === CHATGPT_WORKSPACE_USAGE_LIMIT_CODE;
   const chatGptLimit = workspaceLimit || errorCode === CHATGPT_USAGE_LIMIT_CODE;
   const variant = errorClass === "usage_limit" || chatGptLimit ? "warning" : "error";
@@ -104,13 +109,23 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
                 </p>
               ) : null}
             </div>
+          ) : signInRequired ? (
+            <div className="space-y-1">
+              <p className="font-medium">Sign-in expired</p>
+              <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
+            </div>
           ) : (
             <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
           )}
         </AlertDescription>
-        {(chatGptLimit || onDismiss) && (
+        {(chatGptLimit || signInRequired || onDismiss) && (
           <AlertAction>
-            {workspaceLimit ? (
+            {signInRequired && onSignIn ? (
+              <Button variant="default" size="sm" onClick={onSignIn}>
+                <TerminalIcon />
+                Sign in
+              </Button>
+            ) : workspaceLimit ? (
               <Button variant="default" size="sm" onClick={copyAdminRequest}>
                 Copy request for admin
               </Button>

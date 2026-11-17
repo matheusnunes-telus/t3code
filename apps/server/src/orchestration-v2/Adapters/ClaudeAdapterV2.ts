@@ -73,6 +73,7 @@ import type {
 import * as NodeChildProcess from "node:child_process";
 import * as NodeUtil from "node:util";
 import { parseCliArgs } from "@t3tools/shared/cliArgs";
+import { PROVIDER_SIGN_IN_REQUIRED_CODE } from "@t3tools/shared/orchestrationV2ThreadError";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import {
   claudeMcpToolName,
@@ -11176,7 +11177,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             const terminalFailure =
               resultFailure?.class === "usage_limit"
                 ? { ...resultFailure, resetAt: resetAt ?? resultFailure.resetAt ?? null }
-                : resultFailure;
+                : resultFailure !== null &&
+                    !permissionDenied &&
+                    context.authenticationFailureMessage !== undefined
+                  ? { ...resultFailure, code: PROVIDER_SIGN_IN_REQUIRED_CODE }
+                  : resultFailure;
             yield* finalizeActiveTurn({
               context,
               status: interrupted
