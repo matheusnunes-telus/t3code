@@ -11,7 +11,7 @@ import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import ChatView from "./ChatView";
-import { BackgroundThreadContext } from "./chat/backgroundThread";
+import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
 import { SidebarInset } from "./ui/sidebar";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
@@ -244,7 +244,9 @@ export function ThreadRouteView({
           hasChatTabs && "[--workspace-controls-top:calc(env(titlebar-area-y,0px)+2.75rem)]",
         )}
       >
-        <BackgroundThreadContext value={background}>{view}</BackgroundThreadContext>
+        <BackgroundThreadContext value={background}>
+          <HiddenThreadContext value={background}>{view}</HiddenThreadContext>
+        </BackgroundThreadContext>
       </div>
       {background ? null : redirect}
     </SidebarInset>

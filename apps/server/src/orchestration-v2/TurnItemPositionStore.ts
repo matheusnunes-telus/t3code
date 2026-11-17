@@ -26,6 +26,8 @@ export interface TurnItemPositionStoreV2Shape {
     readonly runBucket?: number;
     // `run_start` takes the run's unused first slot, ahead of its items, and appends once it is taken.
     readonly placement?: "append" | "run_start";
+    // Keep an existing position even when it lies outside the run's range.
+    readonly keepExisting?: boolean;
   }) => Effect.Effect<number, TurnItemPositionStoreError>;
   readonly normalize: (
     item: OrchestrationV2TurnItem,
@@ -54,6 +56,7 @@ export const layer: Layer.Layer<TurnItemPositionStoreV2, never, SqlClient.SqlCli
           runOrdinal: suppliedRunOrdinal,
           runBucket: suppliedRunBucket,
           placement = "append",
+          keepExisting = false,
         }) {
           const existing = yield* sql<{ readonly ordinal: number }>`
           SELECT ordinal
@@ -61,10 +64,8 @@ export const layer: Layer.Layer<TurnItemPositionStoreV2, never, SqlClient.SqlCli
           WHERE thread_id = ${threadId} AND turn_item_id = ${turnItemId}
           LIMIT 1
         `;
-          if (existing[0] !== undefined) return existing[0].ordinal;
-
           const runRows =
-            runId === null
+            runId === null || suppliedRunOrdinal !== undefined
               ? []
               : yield* sql<{ readonly ordinal: number }>`
                 SELECT ordinal
@@ -107,22 +108,45 @@ export const layer: Layer.Layer<TurnItemPositionStoreV2, never, SqlClient.SqlCli
           const runStart = placement === "run_start" && bucket === runOrdinal;
           const lowerBound = bucket * 1_000_000;
           const upperBound = runOrdinal === null ? 999_999 : lowerBound + 999_999;
-          yield* sql`
-          INSERT INTO orchestration_v2_turn_item_positions (thread_id, turn_item_id, ordinal)
-          SELECT
-            ${threadId},
-            ${turnItemId},
-            ${
-              runStart
-                ? sql`CASE WHEN COALESCE(MIN(ordinal), ${upperBound}) > ${lowerBound} THEN ${lowerBound} ELSE MAX(ordinal) + 1 END`
-                : sql`COALESCE(MAX(ordinal), ${lowerBound}) + 1`
+          const current = existing[0]?.ordinal;
+          if (current !== undefined) {
+            // A steer that missed its turn starts the next run; it moves into that run's range.
+            if (
+              keepExisting ||
+              runOrdinal === null ||
+              (current >= lowerBound && current <= upperBound)
+            ) {
+              return current;
             }
-          FROM orchestration_v2_turn_item_positions
-          WHERE thread_id = ${threadId}
-            AND ordinal >= ${lowerBound}
-            AND ordinal <= ${upperBound}
-          ON CONFLICT(thread_id, turn_item_id) DO NOTHING
-        `;
+            yield* sql`
+            UPDATE orchestration_v2_turn_item_positions
+            SET ordinal = (
+              SELECT COALESCE(MAX(ordinal), ${lowerBound}) + 1
+              FROM orchestration_v2_turn_item_positions
+              WHERE thread_id = ${threadId}
+                AND ordinal >= ${lowerBound}
+                AND ordinal <= ${upperBound}
+            )
+            WHERE thread_id = ${threadId} AND turn_item_id = ${turnItemId}
+          `;
+          } else {
+            yield* sql`
+            INSERT INTO orchestration_v2_turn_item_positions (thread_id, turn_item_id, ordinal)
+            SELECT
+              ${threadId},
+              ${turnItemId},
+              ${
+                runStart
+                  ? sql`CASE WHEN COALESCE(MIN(ordinal), ${upperBound}) > ${lowerBound} THEN ${lowerBound} ELSE MAX(ordinal) + 1 END`
+                  : sql`COALESCE(MAX(ordinal), ${lowerBound}) + 1`
+              }
+            FROM orchestration_v2_turn_item_positions
+            WHERE thread_id = ${threadId}
+              AND ordinal >= ${lowerBound}
+              AND ordinal <= ${upperBound}
+            ON CONFLICT(thread_id, turn_item_id) DO NOTHING
+          `;
+          }
           const rows = yield* sql<{ readonly ordinal: number }>`
           SELECT ordinal
           FROM orchestration_v2_turn_item_positions
@@ -157,6 +181,8 @@ export const layer: Layer.Layer<TurnItemPositionStoreV2, never, SqlClient.SqlCli
           threadId: item.threadId,
           turnItemId: item.id,
           runId: item.runId,
+          // Queued steers keep their submission order until their run starts (see Orchestrator).
+          keepExisting: item.status === "pending",
           ...(runOrdinal === undefined ? {} : { runOrdinal }),
           ...(runBucket === undefined ? {} : { runBucket }),
         }).pipe(Effect.map((ordinal) => (item.ordinal === ordinal ? item : { ...item, ordinal })));
