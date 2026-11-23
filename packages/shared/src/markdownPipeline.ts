@@ -10,7 +10,13 @@ import type {
   Text,
 } from "mdast";
 import { remarkKeepWindowsPaths } from "./markdownWindowsPaths.ts";
-import { type PluggableList, type Processor, type Transformer, unified } from "unified";
+import {
+  type Pluggable,
+  type PluggableList,
+  type Processor,
+  type Transformer,
+  unified,
+} from "unified";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { find, html } from "property-information";
@@ -248,8 +254,12 @@ const CHAT_MARKDOWN_SANITIZE_SCHEMA = {
   },
 } satisfies Parameters<typeof rehypeSanitize>[0];
 
+// Agents write ~5 min and ~/path, which GFM's single-tilde strikethrough hides as <del>.
+// Only ~~double~~ strikes, so approximations show their tilde and corrections still cross out.
+const CHAT_REMARK_GFM: Pluggable = [remarkGfm, { singleTilde: false }];
+
 export const CHAT_MARKDOWN_REMARK_PLUGINS: PluggableList = [
-  remarkGfm,
+  CHAT_REMARK_GFM,
   remarkEndAutolinksAtScriptPunctuation,
   remarkKeepAutolinkSuffixes,
   remarkLinkAbsoluteFilePaths,
@@ -265,7 +275,7 @@ export const CHAT_MARKDOWN_REMARK_PLUGINS: PluggableList = [
 
 // Leading whitespace is kept only where each line renders as a line.
 export const CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS: PluggableList = [
-  remarkGfm,
+  CHAT_REMARK_GFM,
   remarkEndAutolinksAtScriptPunctuation,
   remarkKeepAutolinkSuffixes,
   remarkKeepLeadingWhitespace,

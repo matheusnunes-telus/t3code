@@ -895,3 +895,19 @@ describe("ChatMarkdown host media", () => {
     expect(screen.container.textContent).not.toContain("Retry video");
   });
 });
+
+it("shows single tildes in agent replies and strikes only double tildes", async () => {
+  setup();
+  const text =
+    "The picker takes ~5 min per run (was ~10 min), see ~/repo/notes.md.\n\nFixed the count: ~~28 facts~~ 32 facts.";
+  await using screen = await render(
+    <div data-testid="reply" className="w-[460px] bg-background p-4">
+      <ChatMarkdown cwd={undefined} text={text} />
+    </div>,
+  );
+  const reply = screen.getByTestId("reply").element();
+  await expect
+    .poll(() => reply.textContent?.replace(/\s+/g, " "))
+    .toContain("~5 min per run (was ~10 min), see ~/repo/notes.md");
+  expect([...reply.querySelectorAll("del")].map((node) => node.textContent)).toEqual(["28 facts"]);
+});

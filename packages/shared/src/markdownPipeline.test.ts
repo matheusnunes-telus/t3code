@@ -69,7 +69,8 @@ it.each([
     ["__https://x.com/dimasike__", `**${link("https://x.com/dimasike")}**`],
     ["~~https://example.com/name_~~", `~~${link("https://example.com/name_")}~~`],
     ["~~https://example.com/name~~", `~~${link("https://example.com/name")}~~`],
-    ["~https://example.com/name~", `~~${link("https://example.com/name")}~~`],
+    // A single tilde is plain text in chat, so the closing one belongs to the bare URL.
+    ["~https://example.com/name~", `~${link("https://example.com/name~")}`],
     ["*https://example.com/name~*", `*${link("https://example.com/name~")}*`],
     ["_https://example.com/name~_", `*${link("https://example.com/name~")}*`],
     ["[test](https://example.com/name~)", "[test](https://example.com/name~)"],
@@ -951,4 +952,18 @@ it("links complete absolute paths in prose and skips shortened ones", () => {
   ]);
   expect(links(`[notes](${path}) and \`${path}\``)).toEqual([path]);
   expect(links(`\`\`\`\n${path}\n\`\`\``)).toEqual([]);
+});
+
+it("shows a single tilde in agent replies and strikes only double tildes", () => {
+  const struck = (node: ShownNode): string[] =>
+    node.tagName === "del"
+      ? [shownText(node)]
+      : (node.children ?? []).flatMap((child) => struck(child));
+  for (const plugins of [CHAT_MARKDOWN_REMARK_PLUGINS, CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS]) {
+    const reply = hastRenderer(plugins)(
+      "It takes ~5 min (was ~10 min) in ~/repo. The ~~old~~ new value.",
+    );
+    expect(shownText(reply)).toBe("It takes ~5 min (was ~10 min) in ~/repo. The old new value.");
+    expect(struck(reply)).toEqual(["old"]);
+  }
 });
