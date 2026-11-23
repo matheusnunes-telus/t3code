@@ -1695,6 +1695,72 @@ describe("deriveMessagesTimelineRows", () => {
     });
   });
 
+  it("keeps an answer visible when only todo updates and thinking follow it", () => {
+    const message = (id: string, role: "user" | "assistant", text: string, second: number) => ({
+      id: `${id}-entry`,
+      kind: "message" as const,
+      createdAt: `2026-01-01T00:00:${String(second).padStart(2, "0")}Z`,
+      message: {
+        id: id as never,
+        role,
+        text,
+        runId: role === "user" ? null : ("turn-1" as never),
+        createdAt: `2026-01-01T00:00:${String(second).padStart(2, "0")}Z`,
+        updatedAt: `2026-01-01T00:00:${String(second).padStart(2, "0")}Z`,
+        streaming: false,
+      },
+    });
+    const work = (id: string, second: number, entry: Record<string, unknown>) => ({
+      id: `${id}-entry`,
+      kind: "work" as const,
+      createdAt: `2026-01-01T00:00:${String(second).padStart(2, "0")}Z`,
+      entry: {
+        id,
+        createdAt: `2026-01-01T00:00:${String(second).padStart(2, "0")}Z`,
+        runId: "turn-1" as never,
+        label: "Tool",
+        tone: "tool" as const,
+        ...entry,
+      },
+    });
+    const todoUpdate = (id: string, second: number) =>
+      work(id, second, {
+        projectedItem: {
+          item: { type: "dynamic_tool", toolName: "Tool", input: { op: "done", task: "Report" } },
+        } as never,
+      });
+    const rows = (timelineEntries: ReadonlyArray<TimelineEntry>) =>
+      deriveMessagesTimelineRows({
+        timelineEntries,
+        isWorking: false,
+        activeTurnStartedAt: null,
+        turnDiffSummaries: [],
+        supportsConversationRollback: false,
+      }).map((row) => row.id);
+
+    expect(
+      rows([
+        message("user-1", "user", "Run step 3", 0),
+        work("command", 2, {}),
+        message("report", "assistant", "Step 3 is done. Every check passed.", 5),
+        work("thinking", 6, { tone: "thinking" as const, itemType: "reasoning" }),
+        todoUpdate("todo", 7),
+        message("sign-off", "assistant", "Ready to open the PR.", 9),
+      ]),
+    ).toEqual(["user-1-entry", "turn-fold:turn-1", "report-entry", "sign-off-entry"]);
+
+    // A real tool call after the answer means it was a progress note, so it still folds.
+    expect(
+      rows([
+        message("user-1", "user", "Run step 3", 0),
+        message("note", "assistant", "Let me check the tests.", 2),
+        todoUpdate("todo", 3),
+        work("command", 4, {}),
+        message("answer", "assistant", "All tests pass.", 9),
+      ]),
+    ).toEqual(["user-1-entry", "turn-fold:turn-1", "answer-entry"]);
+  });
+
   it("keeps the previous turn folded while a newly sent message awaits its turn", () => {
     const rows = deriveMessagesTimelineRows({
       timelineEntries: [

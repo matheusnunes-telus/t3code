@@ -73,6 +73,7 @@ Last synced with the official `main`: 2026-11-17.
 - The model shows next to an assistant message's time. Hovering the time shows the model and provider ("model not recorded" for imported chats).
 - A queued message's reply now stays below the messages sent while it waited.
 - A "Settle" button sits next to the "Mark as unread" button under the latest reply.
+- When an agent writes its answer, then only updates its todo list and adds a short sign-off, the answer stays visible above the sign-off instead of folding away with the steps (seen with Gemini through Fuel iX).
 - A single `~` in a reply shows as a tilde (`~5 min`, `~/repo`). Only `~~double~~` tildes strike text through.
 
 ## Side chats and commands

@@ -836,7 +836,89 @@ function retainedAssistantReplyEntryIds(
       replyEntryIds.add(entry.id);
     }
   }
+  for (const id of answersBeforeBookkeepingEntryIds(timelineEntries)) replyEntryIds.add(id);
   return replyEntryIds;
+}
+
+const TODO_TOOL_OPS = new Set([
+  "init",
+  "start",
+  "done",
+  "rm",
+  "drop",
+  "block",
+  "unblock",
+  "append",
+  "view",
+]);
+const TODO_TOOL_INPUT_KEYS = new Set(["op", "list", "task", "phase", "items", "reason"]);
+
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// OMP reports its todo tool over ACP under a generic name, so it is recognized by its
+// input ({ op: "done", task }) or by the phases list it returns.
+function isTodoToolItem(item: OrchestrationV2ProjectedTurnItem["item"] | undefined): boolean {
+  if (item?.type !== "dynamic_tool") return false;
+  const output = isRecordValue(item.output) ? item.output : undefined;
+  if (isRecordValue(output?.details) && Array.isArray(output.details.phases)) return true;
+  const input = item.input;
+  return (
+    isRecordValue(input) &&
+    typeof input.op === "string" &&
+    TODO_TOOL_OPS.has(input.op) &&
+    Object.keys(input).every((key) => TODO_TOOL_INPUT_KEYS.has(key))
+  );
+}
+
+function isTodoUpdateWorkEntry(entry: WorkLogEntry): boolean {
+  return entry.itemType === "todo_list" || isTodoToolItem(entry.projectedItem?.item);
+}
+
+function isThinkingWorkEntry(entry: WorkLogEntry): boolean {
+  return entry.tone === "thinking" || entry.itemType === "reasoning";
+}
+
+// Some models write the full answer, tick off their todo list, then add a one-line sign-off.
+// Only the last message counts as the reply, so the answer folded away with the tool calls.
+// An earlier reply stays visible when a todo update, and nothing but thinking, came after it.
+function answersBeforeBookkeepingEntryIds(
+  timelineEntries: ReadonlyArray<TimelineEntry>,
+): ReadonlyArray<string> {
+  const ids: string[] = [];
+  const replyFoundRunIds = new Set<RunId>();
+  const todoAfterReplyRunIds = new Set<RunId>();
+  const otherAfterReplyRunIds = new Set<RunId>();
+  for (let index = timelineEntries.length - 1; index >= 0; index -= 1) {
+    const entry = timelineEntries[index]!;
+    if (entry.kind === "message") {
+      const { message } = entry;
+      const runId = message.runId;
+      if (runId == null) continue;
+      if (message.role !== "assistant") {
+        otherAfterReplyRunIds.add(runId);
+      } else if (!replyFoundRunIds.has(runId)) {
+        replyFoundRunIds.add(runId);
+      } else if (
+        todoAfterReplyRunIds.has(runId) &&
+        !otherAfterReplyRunIds.has(runId) &&
+        !message.streaming &&
+        message.text.trim() !== ""
+      ) {
+        ids.push(entry.id);
+      }
+      continue;
+    }
+    const runId = entry.kind === "work" ? entry.entry.runId : timelineEntryFoldRunId(entry, null);
+    if (runId == null || !replyFoundRunIds.has(runId)) continue;
+    if (entry.kind === "work" && isTodoUpdateWorkEntry(entry.entry)) {
+      todoAfterReplyRunIds.add(runId);
+    } else if (entry.kind !== "work" || !isThinkingWorkEntry(entry.entry)) {
+      otherAfterReplyRunIds.add(runId);
+    }
+  }
+  return ids;
 }
 
 function deriveSupersededAttemptFolds(
