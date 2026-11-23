@@ -1291,6 +1291,12 @@ export function resolveThreadStatusPill(input: {
   return null;
 }
 
+/** The agent is busy and needs nothing from you. */
+export function isThreadWorking(thread: ThreadStatusInput): boolean {
+  const label = resolveThreadStatusPill({ thread })?.label;
+  return label === "Working" || label === "Connecting" || label === "Waiting";
+}
+
 export function getFallbackThreadIdAfterDelete<
   T extends Pick<
     Thread,

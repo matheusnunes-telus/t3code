@@ -157,10 +157,9 @@ export function ThreadRouteView({
     }
   }, [background, bootstrapComplete, environmentHasAnyThreads, navigate, renderState, target]);
 
-  // An unsent new chat shows its own temporary tab, so the strip is up too.
-  const hasChatTabs =
-    useChatTabsStore((state) => state.tabs.length > 0) ||
-    (target.kind === "draft" && draftSession !== null);
+  // The open chat always has a tab, and so does an unsent new chat.
+  const hasAnyTab = useChatTabsStore((state) => state.tabs.length > 0);
+  const hasChatTabs = hasAnyTab || target.kind === "server" || draftSession !== null;
   let view: React.ReactNode = null;
   let redirect: React.ReactNode = null;
   if (target.kind === "draft") {

@@ -37,6 +37,7 @@ import { moveGroupId } from "../chatTabGroups";
 import { useChatTabsStore } from "../chatTabsStore";
 import { deriveProjectIdentity } from "../projectIdentity";
 import { projectIconColorClassName } from "../projectIconColors";
+import { useClientSettings } from "../hooks/useSettings";
 import { useThreadActions } from "../hooks/useThreadActions";
 import type { DraftId } from "../composerDraftStore";
 import { useFileAutoSaveStore } from "../fileAutoSaveStore";
@@ -66,8 +67,15 @@ import {
 } from "./chat/promptCache";
 import type { ThreadShell } from "../types";
 import { useUiStateStore } from "../uiStateStore";
-import { resolveThreadLastVisitedAt, resolveThreadStatusPill } from "./Sidebar.logic";
+import { ChatTabsSettledList } from "./ChatTabsSettledList";
+import { isThreadSettled } from "./LegacySidebar.custom";
+import {
+  isThreadWorking,
+  resolveThreadLastVisitedAt,
+  resolveThreadStatusPill,
+} from "./Sidebar.logic";
 import { ProjectFavicon } from "./ProjectFavicon";
+import { SettledTabIcon } from "./SettledTabIcon";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { useDraftTabsStore } from "../draftTabsStore";
@@ -257,6 +265,12 @@ export function ChatTabsBar() {
   const openTab = useChatTabsStore((state) => state.openTab);
   const makePermanent = useChatTabsStore((state) => state.makePermanent);
   const closeTab = useChatTabsStore((state) => state.closeTab);
+  const closeTabUntilDone = useChatTabsStore((state) => state.closeTabUntilDone);
+  const returnTabs = useChatTabsStore((state) => state.returnTabs);
+  const forgetTab = useChatTabsStore((state) => state.forgetTab);
+  const temporaryTabs = useClientSettings((settings) => settings.temporaryTabs);
+  const returnFinishedTabs = useClientSettings((settings) => settings.returnFinishedTabs);
+  const hideSettledTabs = useClientSettings((settings) => settings.hideSettledTabs);
   const popClosedTab = useChatTabsStore((state) => state.popClosedTab);
   const removeTabs = useChatTabsStore((state) => state.removeTabs);
   const { settleThread, unsettleThread } = useThreadActions();
@@ -282,6 +296,8 @@ export function ChatTabsBar() {
   const {
     tabGroups,
     visibleTabs,
+    settledTabs,
+    settledOverflowKeys,
     draftTabs,
     activeThreadKey,
     routeDraftId,
@@ -299,18 +315,47 @@ export function ChatTabsBar() {
     files.session.worktreePath ??
     projectByKey.get(`${files.session.environmentId}:${files.session.projectId}`)?.workspaceRoot ??
     null;
-  // Whatever the route shows gets a tab. A draft that just became a real thread
-  // (a new chat) opens permanent; anything else reuses the preview tab.
+  // Whatever the route shows gets a tab. With temporary tabs on, a draft that just became a
+  // real thread (a new chat) opens permanent and anything else reuses the preview tab.
+  // A settled chat without a tab gets one only while it is open, so it isn't added here.
+  const activeThread = activeThreadKey ? threadByKey.get(activeThreadKey) : undefined;
+  const isReadingSettled =
+    hideSettledTabs &&
+    activeThread !== undefined &&
+    isThreadSettled(activeThread) &&
+    !tabs.some((tab) => tab.threadKey === activeThreadKey);
   const lastDraftThreadKeyRef = useRef<string | null>(null);
   useEffect(() => {
     if (routeDraftThreadKey) lastDraftThreadKeyRef.current = routeDraftThreadKey;
   }, [routeDraftThreadKey]);
   useEffect(() => {
-    if (!activeThreadKey) return;
+    if (!activeThreadKey || isReadingSettled) return;
     const promotedFromDraft = lastDraftThreadKeyRef.current === activeThreadKey;
     if (promotedFromDraft) lastDraftThreadKeyRef.current = null;
-    openTab(activeThreadKey, { permanent: promotedFromDraft });
-  }, [activeThreadKey, openTab]);
+    openTab(activeThreadKey, { permanent: promotedFromDraft || !temporaryTabs });
+  }, [activeThreadKey, isReadingSettled, temporaryTabs, openTab]);
+
+  // A tab closed while its agent worked is a normal tab again once the agent is done, so a
+  // later run doesn't hide it.
+  const returnedTabKeysSignature = tabs
+    .filter((tab) => {
+      const thread = tab.returnWhenDone ? threadByKey.get(tab.threadKey) : undefined;
+      return thread !== undefined && !isThreadWorking(thread);
+    })
+    .map((tab) => tab.threadKey)
+    .join("|");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the agent finishes on the server, so the stored tab follows its thread, not a handler
+  useEffect(() => {
+    if (returnedTabKeysSignature.length === 0) return;
+    returnTabs(new Set(returnedTabKeysSignature.split("|")));
+  }, [returnedTabKeysSignature, returnTabs]);
+
+  const settledOverflowSignature = settledOverflowKeys.join("|");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- chats settle on the server too, so old settled tabs are dropped from storage as the list grows
+  useEffect(() => {
+    if (settledOverflowSignature.length === 0) return;
+    removeTabs(new Set(settledOverflowSignature.split("|")));
+  }, [settledOverflowSignature, removeTabs]);
 
   // Archived threads leave the tab strip.
   const archivedTabKeys = tabs
@@ -367,11 +412,23 @@ export function ChatTabsBar() {
     const remaining = visibleTabs.filter((tab) => tab.threadKey !== threadKey);
     return (remaining[index] ?? remaining[index - 1])?.threadKey ?? null;
   };
-  // An open tab means an unsettled chat: closing the tab settles it, and reopening it undoes that.
-  const settleTabThread = (threadKey: string) => {
+  // Closing a chat's tab settles it, and reopening it undoes that. A chat whose agent is still
+  // working isn't settled: its tab comes back when the agent is done.
+  const closeChatTab = (threadKey: string) => {
     const ref = parseScopedThreadKey(threadKey);
-    if (!ref || !threadByKey.has(threadKey)) return;
-    void settleThread(ref);
+    const thread = threadByKey.get(threadKey);
+    if (!ref || !thread) {
+      closeTab(threadKey);
+      return;
+    }
+    if (isThreadSettled(thread)) {
+      closeTab(threadKey);
+    } else if (returnFinishedTabs && isThreadWorking(thread)) {
+      closeTabUntilDone(threadKey);
+    } else {
+      closeTab(threadKey);
+      void settleThread(ref);
+    }
   };
 
   // Finish chat ends here, because an open tab means an unsettled chat. Its Jira cards may have
@@ -404,8 +461,7 @@ export function ChatTabsBar() {
       return;
     }
     const next = visibleNeighbor(threadKey);
-    closeTab(threadKey);
-    settleTabThread(threadKey);
+    closeChatTab(threadKey);
     if (threadKey === activeThreadKey) void navigateToThreadKey(next);
   };
   // Leaves the unsent chat in place (it stays in the sidebar as a draft).
@@ -436,7 +492,11 @@ export function ChatTabsBar() {
       },
     });
     if (command === "chatTab.close") {
-      if (showDraftTab && routeDraftId !== null && (tabs.length > 0 || draftTabs.length > 1)) {
+      if (
+        showDraftTab &&
+        routeDraftId !== null &&
+        (visibleTabs.length > 0 || draftTabs.length > 1)
+      ) {
         event.preventDefault();
         event.stopPropagation();
         if (!event.repeat) handleCloseDraftTab(routeDraftId);
@@ -444,7 +504,7 @@ export function ChatTabsBar() {
       }
       const current = activeThreadKey;
       // Nothing to close: let the key through (the window menu closes the window).
-      if (!current || !useChatTabsStore.getState().tabs.some((tab) => tab.threadKey === current)) {
+      if (!current || !visibleTabs.some((tab) => tab.threadKey === current)) {
         return;
       }
       event.preventDefault();
@@ -466,7 +526,10 @@ export function ChatTabsBar() {
       if (event.repeat) return;
       const reopened = popClosedTab();
       const reopenedRef = reopened ? parseScopedThreadKey(reopened) : null;
-      if (reopenedRef && threadByKey.has(reopened!)) void unsettleThread(reopenedRef);
+      const reopenedThread = reopened ? threadByKey.get(reopened) : undefined;
+      if (reopenedRef && reopenedThread && isThreadSettled(reopenedThread)) {
+        void unsettleThread(reopenedRef);
+      }
       if (reopened) void navigateToThreadKey(reopened);
       return;
     }
@@ -499,13 +562,11 @@ export function ChatTabsBar() {
   const handleTabDragEnd = ({ active, over }: DragEndEvent) => {
     setDraggingTabKey(null);
     if (!over || active.id === over.id) return;
-    moveTab(
-      String(active.id),
-      tabs.findIndex((tab) => tab.threadKey === over.id),
-    );
+    const toIndex = tabs.findIndex((tab) => tab.threadKey === over.id);
+    if (toIndex !== -1) moveTab(String(active.id), toIndex);
   };
 
-  if (tabs.length === 0 && draftTabs.length === 0) return null;
+  if (visibleTabs.length === 0 && draftTabs.length === 0 && settledTabs.length === 0) return null;
 
   return (
     // The inset that clears the window buttons and sidebar toggle stays on this outer bar,
@@ -557,151 +618,170 @@ export function ChatTabsBar() {
                   onTabDragEnd={handleTabDragEnd}
                   onTabDragCancel={() => setDraggingTabKey(null)}
                 >
-                  {group.items.map(({ tab, thread, files, title, iconProject: project }) => {
-                    const isActive = tab.threadKey === activeThreadKey;
-                    const isRunning = thread ? !threadRuntimeCanArchive(thread.runtime) : false;
-                    const hasUnreadCompletion =
-                      thread !== undefined &&
-                      resolveThreadStatusPill({
-                        thread: {
-                          ...thread,
-                          lastVisitedAt: resolveThreadLastVisitedAt(
-                            thread.lastVisitedAt,
-                            threadLastVisitedAtById[tab.threadKey],
-                          ),
-                        },
-                      })?.label === "Completed";
-                    const activePath = files?.filesTab.relativePath ?? null;
-                    const filePath = activePath && !isScratchPath(activePath) ? activePath : null;
-                    const unsaved =
-                      files !== undefined &&
-                      !autoSave &&
-                      Object.keys(filesDirtyByDraftId[files.draftId] ?? {}).length > 0;
-                    const tabElement = (
-                      <div
-                        role="tab"
-                        tabIndex={0}
-                        aria-selected={isActive}
-                        aria-label={tab.preview ? `${title} (preview)` : title}
-                        className={cn(
-                          "group/chat-tab relative flex h-8 max-w-56 min-w-24 shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md border border-b-0 px-2.5 text-xs select-none [-webkit-app-region:no-drag]",
-                          isActive
-                            ? "border-border bg-background text-foreground"
-                            : "border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                        )}
-                        onClick={() => {
-                          if (!isActive) void navigateToThreadKey(tab.threadKey);
-                        }}
-                        onDoubleClick={() => makePermanent(tab.threadKey)}
-                        onAuxClick={(event) => {
-                          if (event.button !== 1) return;
-                          event.preventDefault();
-                          handleCloseTab(tab.threadKey);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            void navigateToThreadKey(tab.threadKey);
-                          }
-                        }}
-                      >
-                        {isActive ? (
-                          <span
-                            aria-hidden
-                            className="pointer-events-none absolute inset-x-2 -top-px h-0.5 rounded-full bg-primary"
-                          />
-                        ) : null}
-                        {/* One status slot: a dot on the project icon, the same signal the sidebar rail uses. */}
-                        <span className="relative flex shrink-0">
-                          {project ? (
-                            <ProjectFavicon project={project} className="size-3.5 shrink-0" />
-                          ) : isRunning || hasUnreadCompletion ? (
-                            <MessageSquareIcon
-                              aria-hidden
-                              className="size-3.5 text-muted-foreground"
-                            />
-                          ) : null}
-                          {isRunning ? (
-                            <span
-                              role="img"
-                              aria-label="Working"
-                              className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-info ring-2 ring-background motion-safe:animate-status-pulse"
-                            />
-                          ) : hasUnreadCompletion ? (
-                            <span
-                              role="img"
-                              aria-label="Completed"
-                              className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-success ring-2 ring-background"
-                            />
-                          ) : null}
-                        </span>
-                        {files ? (
-                          // A folder marks a files tab apart from chats, then the open file's type.
-                          <>
-                            <FolderIcon className="size-3 shrink-0 text-muted-foreground" />
-                            {filePath ? (
-                              <PierreEntryIcon
-                                pathValue={filePath}
-                                kind="file"
-                                theme={resolvedTheme}
-                                className="size-3.5 shrink-0"
-                              />
-                            ) : null}
-                          </>
-                        ) : null}
-                        <span className={cn("min-w-0 flex-1 truncate", tab.preview && "italic")}>
-                          {title}
-                        </span>
-                        {thread ? <ChatTabCacheBadge thread={thread} /> : null}
-                        {unsaved ? (
-                          <span
-                            role="img"
-                            aria-label="Unsaved changes"
-                            className="size-1.5 shrink-0 rounded-full bg-foreground/80"
-                          />
-                        ) : null}
-                        <button
-                          type="button"
-                          aria-label={`Close ${title}`}
+                  {group.items.map(
+                    ({ tab, thread, files, title, settled, iconProject: project }) => {
+                      const isActive = tab.threadKey === activeThreadKey;
+                      const isTemporary = temporaryTabs && tab.preview;
+                      const isRunning = thread ? !threadRuntimeCanArchive(thread.runtime) : false;
+                      const hasUnreadCompletion =
+                        thread !== undefined &&
+                        resolveThreadStatusPill({
+                          thread: {
+                            ...thread,
+                            lastVisitedAt: resolveThreadLastVisitedAt(
+                              thread.lastVisitedAt,
+                              threadLastVisitedAtById[tab.threadKey],
+                            ),
+                          },
+                        })?.label === "Completed";
+                      const activePath = files?.filesTab.relativePath ?? null;
+                      const filePath = activePath && !isScratchPath(activePath) ? activePath : null;
+                      const unsaved =
+                        files !== undefined &&
+                        !autoSave &&
+                        Object.keys(filesDirtyByDraftId[files.draftId] ?? {}).length > 0;
+                      const tabElement = (
+                        <div
+                          role="tab"
+                          tabIndex={0}
+                          aria-selected={isActive}
+                          aria-label={`${title}${isTemporary ? " (preview)" : ""}${settled ? " (settled)" : ""}`}
                           className={cn(
-                            "inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground",
-                            isActive ? "opacity-100" : "opacity-0 group-hover/chat-tab:opacity-100",
+                            "group/chat-tab relative flex h-8 max-w-56 min-w-24 shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md border border-b-0 px-2.5 text-xs select-none [-webkit-app-region:no-drag]",
+                            isActive
+                              ? "border-border bg-background text-foreground"
+                              : "border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground",
                           )}
-                          onClick={(event) => {
-                            event.stopPropagation();
+                          onClick={() => {
+                            if (!isActive) void navigateToThreadKey(tab.threadKey);
+                          }}
+                          onDoubleClick={() => makePermanent(tab.threadKey)}
+                          onAuxClick={(event) => {
+                            if (event.button !== 1) return;
+                            event.preventDefault();
                             handleCloseTab(tab.threadKey);
                           }}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              void navigateToThreadKey(tab.threadKey);
+                            }
+                          }}
                         >
-                          <XIcon className="size-3" />
-                        </button>
-                      </div>
-                    );
-                    return (
-                      <SortableChatTab key={tab.threadKey} threadKey={tab.threadKey}>
-                        {thread ? (
-                          <Tooltip disabled={draggingTabKey !== null}>
-                            <TooltipTrigger delay={600} render={tabElement} />
-                            <TooltipPopup side="bottom" align="start" className="max-w-72">
-                              <ChatTabHoverCard
-                                thread={thread}
-                                title={title}
-                                projectTitle={project?.title ?? null}
-                                status={
-                                  isRunning
-                                    ? "Working"
-                                    : hasUnreadCompletion
-                                      ? "Finished, not read yet"
-                                      : null
-                                }
+                          {isActive ? (
+                            <span
+                              aria-hidden
+                              className="pointer-events-none absolute inset-x-2 -top-px h-0.5 rounded-full bg-primary"
+                            />
+                          ) : null}
+                          {/* One status slot: a dot on the project icon, the same signal the sidebar rail uses. */}
+                          <span className={cn("relative flex shrink-0", settled && "me-1")}>
+                            {project ? (
+                              settled ? (
+                                <SettledTabIcon>
+                                  <ProjectFavicon project={project} className="size-3.5 shrink-0" />
+                                </SettledTabIcon>
+                              ) : (
+                                <ProjectFavicon project={project} className="size-3.5 shrink-0" />
+                              )
+                            ) : isRunning || hasUnreadCompletion ? (
+                              <MessageSquareIcon
+                                aria-hidden
+                                className="size-3.5 text-muted-foreground"
                               />
-                            </TooltipPopup>
-                          </Tooltip>
-                        ) : (
-                          tabElement
-                        )}
-                      </SortableChatTab>
-                    );
-                  })}
+                            ) : null}
+                            {isRunning ? (
+                              <span
+                                role="img"
+                                aria-label="Working"
+                                className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-info ring-2 ring-background motion-safe:animate-status-pulse"
+                              />
+                            ) : hasUnreadCompletion ? (
+                              <span
+                                role="img"
+                                aria-label="Completed"
+                                className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-success ring-2 ring-background"
+                              />
+                            ) : null}
+                          </span>
+                          {files ? (
+                            // A folder marks a files tab apart from chats, then the open file's type.
+                            <>
+                              <FolderIcon className="size-3 shrink-0 text-muted-foreground" />
+                              {filePath ? (
+                                <PierreEntryIcon
+                                  pathValue={filePath}
+                                  kind="file"
+                                  theme={resolvedTheme}
+                                  className="size-3.5 shrink-0"
+                                />
+                              ) : null}
+                            </>
+                          ) : null}
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1 truncate",
+                              isTemporary && "italic",
+                              settled && "opacity-70",
+                            )}
+                          >
+                            {title}
+                          </span>
+                          {thread ? <ChatTabCacheBadge thread={thread} /> : null}
+                          {unsaved ? (
+                            <span
+                              role="img"
+                              aria-label="Unsaved changes"
+                              className="size-1.5 shrink-0 rounded-full bg-foreground/80"
+                            />
+                          ) : null}
+                          <button
+                            type="button"
+                            aria-label={`Close ${title}`}
+                            className={cn(
+                              "inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground",
+                              isActive
+                                ? "opacity-100"
+                                : "opacity-0 group-hover/chat-tab:opacity-100",
+                            )}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleCloseTab(tab.threadKey);
+                            }}
+                          >
+                            <XIcon className="size-3" />
+                          </button>
+                        </div>
+                      );
+                      return (
+                        <SortableChatTab key={tab.threadKey} threadKey={tab.threadKey}>
+                          {thread ? (
+                            <Tooltip disabled={draggingTabKey !== null}>
+                              <TooltipTrigger delay={600} render={tabElement} />
+                              <TooltipPopup side="bottom" align="start" className="max-w-72">
+                                <ChatTabHoverCard
+                                  thread={thread}
+                                  title={title}
+                                  projectTitle={project?.title ?? null}
+                                  status={
+                                    isRunning
+                                      ? "Working"
+                                      : hasUnreadCompletion
+                                        ? "Finished, not read yet"
+                                        : settled
+                                          ? "Settled"
+                                          : null
+                                  }
+                                />
+                              </TooltipPopup>
+                            </Tooltip>
+                          ) : (
+                            tabElement
+                          )}
+                        </SortableChatTab>
+                      );
+                    },
+                  )}
                 </SortableTabGroup>
               );
             })}
@@ -749,7 +829,7 @@ export function ChatTabsBar() {
                 <ProjectFavicon project={draft.project} className="size-3.5 shrink-0" />
               ) : null}
               <span className="min-w-0 flex-1 truncate italic">{draft.title}</span>
-              {tabs.length > 0 || draftTabs.length > 1 ? (
+              {visibleTabs.length > 0 || draftTabs.length > 1 ? (
                 <button
                   type="button"
                   aria-label={`Close ${draft.title}`}
@@ -784,6 +864,19 @@ export function ChatTabsBar() {
           <TooltipPopup>New tab</TooltipPopup>
         </Tooltip>
       </div>
+      {settledTabs.length > 0 ? (
+        <ChatTabsSettledList
+          chats={settledTabs}
+          onOpen={(threadKey) => void navigateToThreadKey(threadKey)}
+          onUnsettle={(threadKey) => {
+            const ref = parseScopedThreadKey(threadKey);
+            if (!ref) return;
+            openTab(threadKey, { permanent: true });
+            void unsettleThread(ref);
+          }}
+          onRemove={forgetTab}
+        />
+      ) : null}
     </div>
   );
 }

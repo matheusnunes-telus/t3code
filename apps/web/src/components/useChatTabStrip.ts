@@ -4,6 +4,7 @@ import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 
 import { groupTabs, SCRATCH_TAB_GROUP_ID } from "../chatTabGroups";
 import { useChatTabsStore } from "../chatTabsStore";
+import { resolveChatTabVisibility } from "../chatTabVisibility";
 import {
   composerDraftHasUserContent,
   type DraftId,
@@ -15,7 +16,8 @@ import { useClientSettings } from "../hooks/useSettings";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { useProjects, useThreadShells } from "../state/entities";
 import { useEnvironments } from "../state/environments";
-import { useSnoozeWakeClock } from "./Sidebar.logic";
+import { isThreadSettled } from "./LegacySidebar.custom";
+import { isThreadWorking, useSnoozeWakeClock } from "./Sidebar.logic";
 
 /**
  * What the tab strip shows, in order: the project groups, then the unsent drafts. The top bar
@@ -24,12 +26,14 @@ import { useSnoozeWakeClock } from "./Sidebar.logic";
  */
 export function useChatTabStrip() {
   const tabs = useChatTabsStore((state) => state.tabs);
+  const closedThreadKeys = useChatTabsStore((state) => state.closedThreadKeys);
   const groupOrder = useChatTabsStore((state) => state.groupOrder);
   const { environments } = useEnvironments();
   const threads = useThreadShells();
   const projects = useProjects();
   const routeTarget = useThreadRouteTarget();
   const hideSnoozedTabs = useClientSettings((settings) => settings.hideSnoozedTabs);
+  const hideSettledTabs = useClientSettings((settings) => settings.hideSettledTabs);
   const snoozeClock = new Date(useSnoozeWakeClock(threads)).toISOString();
   const filesTabsByDraftId = useFilesTabsStore((state) => state.tabsByDraftId);
   const draftThreadsByThreadKey = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
@@ -94,15 +98,39 @@ export function useChatTabStrip() {
     }),
   );
 
-  // Snoozed chats keep their tab in the store but leave the strip until they wake.
-  // The open chat keeps its tab, so the strip still shows where you are.
-  const visibleTabs = hideSnoozedTabs
-    ? tabs.filter((tab) => {
-        if (tab.threadKey === activeThreadKey) return true;
-        const thread = threadByKey.get(tab.threadKey);
-        return !thread || !effectiveSnoozed(thread, { now: snoozeClock });
-      })
-    : tabs;
+  // Hidden chats keep their tab in the store, so it comes back in place.
+  const {
+    shownTabs: visibleTabs,
+    settledKeys,
+    overflowKeys: settledOverflowKeys,
+  } = resolveChatTabVisibility({
+    tabs,
+    closedThreadKeys,
+    activeThreadKey,
+    hideSettledTabs,
+    hideSnoozedTabs,
+    stateOf: (threadKey) => {
+      const thread = threadByKey.get(threadKey);
+      if (!thread || thread.archivedAt !== null) return undefined;
+      return {
+        settledAt: isThreadSettled(thread) ? (thread.settledAt ?? thread.updatedAt) : null,
+        snoozed: effectiveSnoozed(thread, { now: snoozeClock }),
+        working: isThreadWorking(thread),
+      };
+    },
+  });
+  const settledTabs = settledKeys.flatMap((threadKey) => {
+    const thread = threadByKey.get(threadKey);
+    return thread
+      ? [
+          {
+            threadKey,
+            thread,
+            project: projectByKey.get(`${thread.environmentId}:${thread.projectId}`),
+          },
+        ]
+      : [];
+  });
 
   // One group per project; chats without a project (the scratch project) are their own group.
   const tabGroups = groupTabs(
@@ -139,6 +167,7 @@ export function useChatTabStrip() {
           thread,
           files,
           title,
+          settled: thread !== undefined && isThreadSettled(thread),
           iconProject,
           project: isScratch ? undefined : iconProject,
         },
@@ -150,6 +179,8 @@ export function useChatTabStrip() {
   return {
     tabGroups,
     visibleTabs,
+    settledTabs,
+    settledOverflowKeys,
     draftTabs,
     activeThreadKey,
     routeDraftId,

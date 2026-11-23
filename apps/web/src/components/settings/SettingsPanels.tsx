@@ -2078,6 +2078,76 @@ export function ThreadsSettingsPanel() {
       <ProjectDefaultsSettings category="general" />
 
       {!isProjectScope ? (
+        <SettingsSection id="tabs" title="Tabs">
+          <SettingsRow
+            {...searchableSetting("hide-settled-tabs")}
+            description="Move settled chats into a count at the end of the tabs. Click it to list them. The chat you have open keeps its tab. Applies to this device."
+            resetAction={
+              settings.hideSettledTabs !== DEFAULT_UNIFIED_SETTINGS.hideSettledTabs ? (
+                <SettingResetButton
+                  label="hide settled tabs"
+                  onClick={() =>
+                    updateSettings({ hideSettledTabs: DEFAULT_UNIFIED_SETTINGS.hideSettledTabs })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.hideSettledTabs}
+                onCheckedChange={(checked) => updateSettings({ hideSettledTabs: checked })}
+                aria-label="Hide settled tabs"
+              />
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("return-finished-tabs")}
+            description="Closing a tab while its agent is working only hides it until the agent finishes or needs you. Off, it stays closed. Applies to this device."
+            resetAction={
+              settings.returnFinishedTabs !== DEFAULT_UNIFIED_SETTINGS.returnFinishedTabs ? (
+                <SettingResetButton
+                  label="bring back closed tabs that finish"
+                  onClick={() =>
+                    updateSettings({
+                      returnFinishedTabs: DEFAULT_UNIFIED_SETTINGS.returnFinishedTabs,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.returnFinishedTabs}
+                onCheckedChange={(checked) => updateSettings({ returnFinishedTabs: checked })}
+                aria-label="Bring back closed tabs that finish"
+              />
+            }
+          />
+          <SettingsRow
+            {...searchableSetting("temporary-tabs")}
+            description="Open chats in one temporary tab that the next chat takes over. Double-click a tab to keep it. Applies to this device."
+            resetAction={
+              settings.temporaryTabs !== DEFAULT_UNIFIED_SETTINGS.temporaryTabs ? (
+                <SettingResetButton
+                  label="temporary tabs"
+                  onClick={() =>
+                    updateSettings({ temporaryTabs: DEFAULT_UNIFIED_SETTINGS.temporaryTabs })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.temporaryTabs}
+                onCheckedChange={(checked) => updateSettings({ temporaryTabs: checked })}
+                aria-label="Temporary tabs"
+              />
+            }
+          />
+        </SettingsSection>
+      ) : null}
+
+      {!isProjectScope ? (
         <SettingsSection id="snooze" title="Snooze">
           <SnoozePresetsRow />
           <SettingsRow

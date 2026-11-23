@@ -456,6 +456,24 @@ export const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
   },
   {
+    id: "hide-settled-tabs",
+    title: "Hide settled tabs",
+    to: "/settings/threads",
+    searchTerms: ["settle tab strip top bar hide closed count list"],
+  },
+  {
+    id: "return-finished-tabs",
+    title: "Bring back closed tabs that finish",
+    to: "/settings/threads",
+    searchTerms: ["close tab working running reopen done settle"],
+  },
+  {
+    id: "temporary-tabs",
+    title: "Temporary tabs",
+    to: "/settings/threads",
+    searchTerms: ["preview italic permanent tab strip single click"],
+  },
+  {
     id: "hide-snoozed-tabs",
     title: "Hide snoozed tabs",
     to: "/settings/threads",

@@ -13,6 +13,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 
 import { cn } from "~/lib/utils";
 import { openCommandPalette } from "../../commandPaletteBus";
+import { useClientSettings } from "../../hooks/useSettings";
 import { useHandleNewThread } from "../../hooks/useHandleNewThread";
 import { startNewThreadFromContext } from "../../lib/chatThreadActions";
 import { useRightPanelStore } from "../../rightPanelStore";
@@ -27,6 +28,7 @@ import {
   resolveThreadStatusPill,
   type ThreadStatusPill,
 } from "../Sidebar.logic";
+import { SettledTabIcon } from "../SettledTabIcon";
 import { useChatTabStrip } from "../useChatTabStrip";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
@@ -91,6 +93,7 @@ function RailTab({
   dot,
   active,
   faded,
+  settled = false,
   onClick,
 }: {
   label: string;
@@ -98,6 +101,7 @@ function RailTab({
   dot?: ThreadStatusPill | null;
   active: boolean;
   faded: boolean;
+  settled?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -121,7 +125,7 @@ function RailTab({
                 faded && "opacity-70",
               )}
             >
-              {icon}
+              {settled ? <SettledTabIcon>{icon}</SettledTabIcon> : icon}
               {dot ? (
                 <span
                   className={cn(
@@ -150,6 +154,7 @@ const railTabIcon = (project: Parameters<typeof ProjectFavicon>[0]["project"] | 
 /** The tab strip as a column: same tabs, same order, with a small gap between project groups. */
 function RailTabs() {
   const { tabGroups, draftTabs, activeThreadKey, routeDraftId } = useChatTabStrip();
+  const temporaryTabs = useClientSettings((settings) => settings.temporaryTabs);
   const lastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const navigate = useNavigate();
   const navigateToThreadKey = useNavigateToThreadKey();
@@ -159,7 +164,7 @@ function RailTabs() {
     <div className="flex min-h-0 w-full flex-col items-center gap-2 overflow-y-auto py-1 [scrollbar-width:none]">
       {tabGroups.map((group) => (
         <div key={group.groupId} className="flex w-full shrink-0 flex-col items-center gap-0.5">
-          {group.items.map(({ tab, thread, title, iconProject }) => {
+          {group.items.map(({ tab, thread, title, settled, iconProject }) => {
             const pill = thread
               ? resolveThreadStatusPill({
                   thread: {
@@ -174,11 +179,12 @@ function RailTabs() {
             return (
               <RailTab
                 key={tab.threadKey}
-                label={pill ? `${title}: ${pill.label}` : title}
+                label={pill ? `${title}: ${pill.label}` : settled ? `${title}: Settled` : title}
                 icon={railTabIcon(iconProject)}
                 dot={pill}
                 active={tab.threadKey === activeThreadKey}
-                faded={tab.preview}
+                faded={temporaryTabs && tab.preview}
+                settled={settled}
                 onClick={() => void navigateToThreadKey(tab.threadKey)}
               />
             );

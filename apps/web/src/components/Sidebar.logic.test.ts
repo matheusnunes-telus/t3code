@@ -17,6 +17,7 @@ import {
   resolveSidebarRowStatus,
   resolveSidebarThreadStatus,
   resolveThreadStatusPill,
+  isThreadWorking,
   resolveWindowTitleThreadStatus,
   resolveWorkingStartedAt,
   searchSidebarThreads,
@@ -449,6 +450,18 @@ describe("resolveThreadStatusPill", () => {
       label: "Working",
       pulse: true,
     });
+  });
+
+  it("counts a running thread as working until it finishes or needs you", () => {
+    expect(isThreadWorking(baseThread)).toBe(true);
+    expect(isThreadWorking({ ...baseThread, hasPendingApprovals: true })).toBe(false);
+    expect(isThreadWorking({ ...baseThread, hasPendingUserInput: true })).toBe(false);
+    expect(
+      isThreadWorking({
+        ...baseThread,
+        runtime: { ...baseThread.runtime, status: "idle", activeRunId: null },
+      }),
+    ).toBe(false);
   });
 
   it("shows waiting for an idle thread with pending background tasks", () => {

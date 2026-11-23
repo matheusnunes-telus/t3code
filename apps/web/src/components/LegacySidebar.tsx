@@ -476,9 +476,11 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
   const isSelected = useThreadSelectionStore((state) => state.selectedThreadKeys.has(threadKey));
-  const isOpenInTab = useChatTabsStore((state) =>
-    state.tabs.some((tab) => tab.threadKey === threadKey),
+  const hideSettledTabs = useClientSettings((settings) => settings.hideSettledTabs);
+  const isInTabStrip = useChatTabsStore((state) =>
+    state.tabs.some((tab) => tab.threadKey === threadKey && !tab.returnWhenDone),
   );
+  const isOpenInTab = isInTabStrip && !(hideSettledTabs && isThreadSettled(thread));
   const runningTerminalIds = useThreadRunningTerminalIds({
     environmentId: thread.environmentId,
     threadId: thread.id,

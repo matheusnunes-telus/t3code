@@ -24,7 +24,7 @@ Last synced with the official `main`: 2026-11-17.
 
 ## Chat tabs
 
-- VS Code-style tabs above the chat: preview and permanent tabs, project icons, Cmd+W / Cmd+T / Cmd+Shift+T.
+- VS Code-style tabs above the chat: one permanent tab per chat, project icons, Cmd+W / Cmd+T / Cmd+Shift+T. Temporary (italic) tabs are off by default; turn them on under Settings → Threads → Tabs.
 - Drag tabs sideways to reorder them.
 - Ctrl+Tab and Ctrl+Shift+Tab go through tabs by recent use. You can rebind them under "Chat Tabs" keybindings.
 - A green dot on a tab means it has a finished reply you haven't seen yet.
@@ -33,6 +33,8 @@ Last synced with the official `main`: 2026-11-17.
 - Archiving or deleting a chat closes its tab.
 - A snoozed chat's tab hides until the chat wakes, unless it's the chat you have open. Turn this off under Settings → Threads → Snooze.
 - An open tab means an unsettled chat. Closing a tab settles the chat (Cmd+Shift+T reopens it and un-settles it).
+- Settled chats leave the tabs for a count at the end of the strip. Click it to list the last 25, open one, un-settle it or remove it. A settled chat you open shows a check on its project icon and keeps its tab only while it is open. Turn this off under Settings → Threads → Tabs.
+- Closing a tab while its agent is working doesn't settle the chat. The tab comes back, without taking focus, when the agent finishes or needs you. Turn this off in the same place.
 - When tabs overflow, a normal wheel or swipe scrolls them sideways. Scrolled tabs stop before the sidebar toggle.
 - The tab strip sits a bit lower, leaving a strip above it to drag the window.
 - Tabs are grouped by project: chats without a project first, then the projects. A line under each group has the project's color. It thickens on hover, and dragging it slides the group sideways to reorder the groups. Tabs reorder only inside their group: the dragged tab follows the pointer and the others slide aside to show where it will land.
