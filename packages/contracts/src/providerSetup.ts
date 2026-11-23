@@ -14,6 +14,9 @@ export const ProviderSetupInput = Schema.Struct({
 });
 export type ProviderSetupInput = typeof ProviderSetupInput.Type;
 
+/** False when a newer attempt for the same instance took over. */
+export const ProviderSignInResult = Schema.Struct({ signedIn: Schema.Boolean });
+
 const SetupOperationId = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
 // Environments supply these and clients open them, so a `javascript:` URL would run as the client.
 const SignInUrl = TrimmedNonEmptyString.check(

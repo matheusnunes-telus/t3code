@@ -32,6 +32,7 @@ import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkC
 import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
 import { JiraNoticeCoordinator } from "../components/jira/JiraNoticeCoordinator";
 import { GcpNoticeCoordinator } from "../components/gcp/GcpNoticeCoordinator";
+import { ProviderSignInCoordinator } from "../components/providerSignIn/ProviderSignInCoordinator";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
 import { ConnectDeviceApprovalCoordinator } from "../components/ConnectDeviceApprovalCoordinator";
@@ -192,6 +193,7 @@ function RootRouteBranch() {
       <SnapShotCoordinator />
       {primaryEnvironmentAuthenticated ? <JiraNoticeCoordinator /> : null}
       {primaryEnvironmentAuthenticated ? <GcpNoticeCoordinator /> : null}
+      {primaryEnvironmentAuthenticated ? <ProviderSignInCoordinator /> : null}
       <ReopenClosedViewShortcut />
       <ConfirmDialogHost />
       <CustomSnoozeDialogHost />

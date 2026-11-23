@@ -5,6 +5,7 @@ import type {
   ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
+import { PROVIDER_SIGN_IN_REQUIRED_CODE } from "@t3tools/shared/orchestrationV2ThreadError";
 import type { Dispatch, SetStateAction } from "react";
 import {
   dismissProviderStatusBannerForSession,
@@ -42,11 +43,20 @@ export function ChatBannerLane(props: {
     setThreadError,
     setThreadErrorBannerDismissTick,
   } = props;
+  // The expired-turn banner already offers Sign in; a second one would say the same thing.
+  const signInErrorShown =
+    threadError !== null &&
+    threadErrorCode === PROVIDER_SIGN_IN_REQUIRED_CODE &&
+    props.onSignIn !== null;
   return (
     <div className="chat-banner-lane pointer-events-none absolute top-0 z-30 flex flex-col">
       <ProviderStatusBanner
         environmentId={props.environmentId}
-        status={providerStatus}
+        status={
+          signInErrorShown && providerStatus?.auth.status === "unauthenticated"
+            ? null
+            : providerStatus
+        }
         onDismiss={() => dismissProviderStatusBannerForSession(providerStatusDismissalKey)}
         onOpenProviderSetup={onOpenProviderSetup}
       />

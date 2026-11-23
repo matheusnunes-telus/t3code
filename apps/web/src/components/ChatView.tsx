@@ -43,6 +43,7 @@ import { useQueuedRunEdit } from "./chat/useQueuedRunEdit";
 import { recallCheckoutIsRepo, rememberCheckoutIsRepo } from "./ChatView.logic";
 import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnvironments";
 import { useStableCallback } from "../hooks/useStableCallback";
+import { signInToProvider, supportsBrowserSignIn } from "./providerSignIn/providerSignIn";
 import { resolveOnboardingProviderLoginCommand } from "../onboarding/providerReadiness.logic";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
@@ -2004,8 +2005,24 @@ export default function ChatView(props: ChatViewProps) {
           serverConfig.environment.platform.os,
         )
       : null;
+  // On this machine the server runs Claude's login itself and the browser opens; a remote
+  // environment keeps the terminal, which prints the sign-in link.
+  const canSignInFromServer = useAtomValue(
+    serverEnvironment.signInProvider.permissionAtom(environmentId),
+  );
+  const opensBrowserSignIn =
+    signInPromptEnabled &&
+    canSignInFromServer &&
+    environmentId === primaryEnvironment?.environmentId &&
+    conversationProviderStatus !== null &&
+    supportsBrowserSignIn(conversationProviderStatus);
   const signInToProviderStable = useStableCallback(() => {
-    if (providerSignInCommand === null || conversationProviderStatus === null) return;
+    if (conversationProviderStatus === null) return;
+    if (opensBrowserSignIn) {
+      void signInToProvider(environmentId, conversationProviderStatus);
+      return;
+    }
+    if (providerSignInCommand === null) return;
     void runProjectScriptStable(
       {
         id: "provider-sign-in",
@@ -3619,7 +3636,9 @@ export default function ChatView(props: ChatViewProps) {
               threadErrorCode={
                 threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
               }
-              onSignIn={providerSignInCommand === null ? null : signInToProviderStable}
+              onSignIn={
+                opensBrowserSignIn || providerSignInCommand !== null ? signInToProviderStable : null
+              }
               threadErrorBannerKey={threadErrorBannerKey}
               setThreadError={setThreadError}
               setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}

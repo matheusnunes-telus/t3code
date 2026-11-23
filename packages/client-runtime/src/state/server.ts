@@ -1597,6 +1597,11 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) => JSON.stringify([environmentId, input]),
       },
     }),
+    // Parallel: a second click replaces a login whose browser tab was closed.
+    signInProvider: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:sign-in-provider",
+      tag: WS_METHODS.providerSignIn,
+    }),
     refreshProviders: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:refresh-providers",
       tag: WS_METHODS.serverRefreshProviders,

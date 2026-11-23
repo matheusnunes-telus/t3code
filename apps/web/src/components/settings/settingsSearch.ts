@@ -727,7 +727,9 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "sign-in-prompt",
     title: "Ask to sign in again when a login expires",
     to: "/settings/general",
-    searchTerms: ["login expired sign in auth claude codex terminal notification"],
+    searchTerms: [
+      "login expired sign in signed out auth claude codex browser terminal notification",
+    ],
   },
   {
     id: "in-app-notifications",

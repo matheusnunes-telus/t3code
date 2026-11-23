@@ -2658,6 +2658,30 @@ export const layerWsRpc = (
             );
             return { outcome };
           }),
+        [WS_METHODS.providerSignIn]:
+          /* Request instrumentation already owns the span; keep this helper in that context. */
+          Effect.fnUntraced(function* (input) {
+            const instance = yield* providerInstances.getInstance(input.instanceId);
+            const failure = (detail: string, cause?: unknown) =>
+              new ProviderSetupError({
+                instanceId: input.instanceId,
+                operation: "sign-in",
+                detail,
+                ...(cause === undefined ? {} : { cause }),
+              });
+            if (instance === undefined || !instance.enabled) {
+              return yield* failure(
+                instance ? "This provider is disabled." : "Provider instance not found.",
+              );
+            }
+            if (instance.signIn === undefined) {
+              return yield* failure("This provider does not support sign-in in T3 Code.");
+            }
+            const signedIn = yield* instance.signIn.pipe(
+              Effect.mapError((error) => failure(error.detail, error)),
+            );
+            return { signedIn };
+          }),
         [WS_METHODS.providerAuthStart]: (input) => providerAuth.start(input, currentSessionId),
         [WS_METHODS.providerAuthRespond]: (input) =>
           Effect.annotateCurrentSpan({ instanceId: input.instanceId }).pipe(

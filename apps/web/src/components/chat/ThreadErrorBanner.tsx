@@ -10,7 +10,7 @@ import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { CircleAlertIcon, TerminalIcon, XIcon } from "lucide-react";
+import { CircleAlertIcon, LogInIcon, XIcon } from "lucide-react";
 import { OpenAI } from "../Icons";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { ExpandableText } from "../settings/ExpandableText";
@@ -112,7 +112,7 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
           ) : signInRequired ? (
             <div className="space-y-1">
               <p className="font-medium">Sign-in expired</p>
-              <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
+              <p>Sign in again. If this chat still fails after that, start a new one.</p>
             </div>
           ) : (
             <ExpandableText text={error} collapsedText={getThreadErrorBannerMessage(error)} />
@@ -122,7 +122,7 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
           <AlertAction>
             {signInRequired && onSignIn ? (
               <Button variant="default" size="sm" onClick={onSignIn}>
-                <TerminalIcon />
+                <LogInIcon />
                 Sign in
               </Button>
             ) : workspaceLimit ? (

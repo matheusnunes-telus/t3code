@@ -6,7 +6,12 @@ import {
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
-import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  OrchestrationV2ThreadShell,
+  ProviderInstanceId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { PROVIDER_SIGN_IN_REQUIRED_CODE } from "@t3tools/shared/orchestrationV2ThreadError";
 import type { ClientSettings } from "@t3tools/contracts/settings";
@@ -24,6 +29,8 @@ import type { ReactNode } from "react";
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { isWindowsPlatform } from "../lib/utils";
 import { environmentSummaries } from "../state/presentation";
+import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { primaryServerProvidersAtom, serverEnvironment } from "../state/server";
 import { environmentShell } from "../state/shell";
 import { environmentThreadShells } from "../state/threads";
 import {
@@ -43,6 +50,7 @@ import {
   type ThreadNotificationKind,
   type ThreadNotificationObservation,
 } from "./ThreadNotificationCoordinator.logic";
+import { showSignedOutToast, supportsBrowserSignIn } from "./providerSignIn/providerSignIn";
 import { toastManager } from "./ui/toast";
 
 interface NotificationState extends ThreadNotificationObservation {
@@ -221,12 +229,30 @@ export function startThreadNotifications(
     }
   };
 
+  // A failed turn can be the only sign: the CLI may still report an expired login as signed in.
+  const offerSignIn = (environmentId: EnvironmentId, instanceId: ProviderInstanceId) => {
+    if (
+      registry.get(primaryEnvironmentIdAtom) !== environmentId ||
+      !registry.get(serverEnvironment.signInProvider.permissionAtom(environmentId))
+    )
+      return;
+    const provider = registry
+      .get(primaryServerProvidersAtom)
+      .find((candidate) => candidate.instanceId === instanceId);
+    if (provider && supportsBrowserSignIn(provider)) showSignedOutToast(environmentId, provider);
+  };
+
   const present = (
     environmentId: EnvironmentId,
     state: NotificationState,
     kind: ThreadNotificationKind,
   ) => {
     const { thread, status } = state;
+    const signInExpired =
+      status === "failed" &&
+      state.raw.lastErrorCode === PROVIDER_SIGN_IN_REQUIRED_CODE &&
+      getClientSettings().signInPromptEnabled;
+    if (signInExpired) offerSignIn(environmentId, state.raw.providerInstanceId);
     const title =
       kind === "completion"
         ? "Thread completed"
@@ -235,8 +261,7 @@ export function startThreadNotifications(
           : status === "limited"
             ? "Usage limit reached"
             : status === "failed"
-              ? state.raw.lastErrorCode === PROVIDER_SIGN_IN_REQUIRED_CODE &&
-                getClientSettings().signInPromptEnabled
+              ? signInExpired
                 ? "Sign-in expired"
                 : "Thread failed"
               : status === "request"

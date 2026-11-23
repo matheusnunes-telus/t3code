@@ -16,6 +16,7 @@ import { ChildProcessSpawner } from "effect/process";
 
 import { makeClaudeTextGeneration } from "../../textGeneration/ClaudeTextGeneration.ts";
 import { makeClaudeConnectorAgent } from "./ClaudeConnectorAgent.ts";
+import { makeClaudeSignIn } from "./ClaudeSignIn.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as ServerConfig from "../../config.ts";
@@ -413,6 +414,17 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       ),
     );
 
+    const signIn = yield* makeClaudeSignIn({
+      instanceId,
+      settings: effectiveConfig,
+      environment: processEnv,
+      cwd: stateDir,
+      onSignedIn: Cache.invalidateAll(capabilitiesProbeCache).pipe(
+        Effect.andThen(snapshot.refresh),
+        Effect.asVoid,
+      ),
+    });
+
     return {
       instanceId,
       driverKind: DRIVER_KIND,
@@ -438,6 +450,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       textGeneration,
       connectorAgent,
       consumeResetCredit,
+      signIn,
     } satisfies ProviderInstance;
   }),
 };

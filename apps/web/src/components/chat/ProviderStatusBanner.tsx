@@ -5,7 +5,7 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { memo, useRef, useState, useSyncExternalStore } from "react";
-import { InfoIcon, XIcon } from "lucide-react";
+import { InfoIcon, LogInIcon, XIcon } from "lucide-react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button, InlineButton } from "../ui/button";
 import { formatProviderDriverKindLabel } from "../../providerModels";
@@ -13,6 +13,9 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { RefreshIcon } from "../ui/refresh-icon";
+import { useClientSettings } from "../../hooks/useSettings";
+import { usePrimaryEnvironmentId } from "../../state/environments";
+import { isSignedOut, signedOutNotice, signInToProvider } from "../providerSignIn/providerSignIn";
 
 function getIncompatibleVersion(status: ServerProvider) {
   const compatibility = status.compatibilityAdvisory;
@@ -141,6 +144,10 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     label: "Refresh provider status",
   });
+  // The login opens on the environment's own machine, so only the primary one offers it.
+  const isPrimary = usePrimaryEnvironmentId() === environmentId;
+  const signInPromptEnabled = useClientSettings((settings) => settings.signInPromptEnabled);
+  const canSignIn = useAtomValue(serverEnvironment.signInProvider.permissionAtom(environmentId));
   const refreshingRef = useRef(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -163,12 +170,19 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
   const isUnauthenticated = status.status === "error" && status.auth.status === "unauthenticated";
   const incompatible = getIncompatibleVersion(status);
-  const title = isUnauthenticated
-    ? `${providerName} is unauthenticated`
-    : incompatible
-      ? `${providerName} ${status.version ?? ""} is ${incompatible.status === "broken" ? "known to be broken" : "unsupported"}`
-      : `${providerName} provider status`;
-  const message = incompatible?.message ?? getProviderStatusMessage(status);
+  const signedOutCopy =
+    isPrimary && signInPromptEnabled && canSignIn && isSignedOut(status)
+      ? signedOutNotice(status)
+      : null;
+  const title = signedOutCopy
+    ? signedOutCopy.title
+    : isUnauthenticated
+      ? `${providerName} is unauthenticated`
+      : incompatible
+        ? `${providerName} ${status.version ?? ""} is ${incompatible.status === "broken" ? "known to be broken" : "unsupported"}`
+        : `${providerName} provider status`;
+  const message =
+    signedOutCopy?.description ?? incompatible?.message ?? getProviderStatusMessage(status);
   const isWarning =
     incompatible?.status !== "broken" && (status.status === "warning" || incompatible !== null);
 
@@ -206,6 +220,12 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
                 <RefreshIcon />
                 {isRefreshing ? "Refreshing..." : "Refresh"}
               </Button>
+              {signedOutCopy ? (
+                <Button size="xs" onClick={() => void signInToProvider(environmentId, status)}>
+                  <LogInIcon />
+                  Sign in
+                </Button>
+              ) : null}
             </div>
           </div>
         </AlertDescription>

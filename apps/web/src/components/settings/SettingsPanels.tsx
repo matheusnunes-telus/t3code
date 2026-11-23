@@ -867,8 +867,9 @@ export function GeneralSettingsPanel() {
           {...setting("sign-in-prompt")}
           description={
             <T>
-              When an agent's login expires, the chat shows a Sign in button that runs its login in
-              a terminal, and the alert says the sign-in expired.
+              When Claude signs you out, a notification and the chat show a Sign in button that
+              opens the browser. Codex runs its login in a terminal. The chat's alert says the
+              sign-in expired.
             </T>
           }
           control={

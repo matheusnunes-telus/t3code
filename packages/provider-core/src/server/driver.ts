@@ -117,6 +117,11 @@ export interface ProviderInstance {
   readonly consumeResetCredit?: (
     creditId: string | undefined,
   ) => Effect.Effect<ProviderConsumeResetCreditOutcome, ProviderDriverError>;
+  /**
+   * Runs the CLI's own browser login on this machine and ends once it is saved. A second call
+   * replaces a login still waiting; the replaced one answers false.
+   */
+  readonly signIn?: Effect.Effect<boolean, ProviderDriverError>;
   readonly orchestrationAdapter: ProviderAdapter.ProviderAdapterV2["Service"];
   readonly textGeneration: ProviderTextGeneration;
   readonly connectorAgent?: ConnectorAgent;
