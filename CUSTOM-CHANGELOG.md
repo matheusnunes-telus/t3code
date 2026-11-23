@@ -33,7 +33,7 @@ Last synced with the official `main`: 2026-11-17.
 - Archiving or deleting a chat closes its tab.
 - A snoozed chat's tab hides until the chat wakes, unless it's the chat you have open. Turn this off under Settings → Threads → Snooze.
 - An open tab means an unsettled chat. Closing a tab settles the chat (Cmd+Shift+T reopens it and un-settles it).
-- Settled chats leave the tabs for a count at the end of the strip. Click it to list the last 25, open one, un-settle it or remove it. A settled chat you open shows a check on its project icon and keeps its tab only while it is open. Turn this off under Settings → Threads → Tabs.
+- Settled chats leave the tabs for a count at the end of the strip. Click it to list the last 25, open one, un-settle it or remove it. A settled chat you open shows its project icon in gray with a check and keeps its tab only while it is open. Turn this off under Settings → Threads → Tabs.
 - Closing a tab while its agent is working doesn't settle the chat. The tab comes back, without taking focus, when the agent finishes or needs you. Turn this off in the same place.
 - When tabs overflow, a normal wheel or swipe scrolls them sideways. Scrolled tabs stop before the sidebar toggle.
 - The tab strip sits a bit lower, leaving a strip above it to drag the window.

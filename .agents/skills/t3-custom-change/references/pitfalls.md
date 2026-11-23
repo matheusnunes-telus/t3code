@@ -30,7 +30,7 @@ Mistakes that cost Matheus a round trip, from a sweep of the chats between 2026-
 - **Dev server uses this chat's Claude config** (2026-11-17, MCP sign-in). A dev server started from a Personal Claude chat inherits `CLAUDE_CONFIG_DIR=~/.claude-personal`, so MCP servers and plugins from `~/.claude` never load. *Rule:* to test anything that depends on the default Claude config, start the dev server with `env -u CLAUDE_CONFIG_DIR`.
 
 - **Settling a running chat fails quietly** (2026-11-23, tabs). The server refuses to settle a chat that is running, has a queued message or waits for an answer. *Rule:* don't assume closing a tab or calling `settleThread` settled it; check the thread.
-- **A badge over a project icon hides the logo** (2026-11-23, settled tabs). At 14px it covered the monogram. *Rule:* put it off the corner and don't fade the icon.
+- **A badge over a project icon hides the logo** (2026-11-23, settled tabs). At 14px it covered the monogram. *Rule:* put it off the corner, and gray the icon with `grayscale` instead of fading it.
 
 ## Parallel chats
 
