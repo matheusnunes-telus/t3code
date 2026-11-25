@@ -44,5 +44,7 @@ Mistakes that cost Matheus a round trip, from a sweep of the chats between 2026-
 
 ## Round trips
 
+- **"Upstream hasn't fixed it" was wrong** (2026-11-25, ACP tool rows titled "Tool"). A `git log --grep` limited to the wrong folder missed upstream's #38989. *Rule:* before saying upstream lacks a fix, run `git log -S '<exact line>' origin/main -- <file>` on the code that has the bug.
+
 - **Batch reads.** 90% of turns in the sweep made a single tool call, and 1,972 Bash calls were small `sed -n`/`head` reads. When you know where something is, read it whole in one call, or send independent calls in the same turn.
 - **When you don't know where something is, find it once and write it down.** Add the location to the right skill reference, or to the "where things live" memory.
