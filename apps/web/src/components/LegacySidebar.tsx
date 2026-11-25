@@ -1,6 +1,8 @@
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
 import { resolveThreadCurrentPullRequestLink } from "@t3tools/client-runtime/thread-pull-requests";
 import { Spinner } from "~/components/ui/spinner";
+import { m } from "~/i18n/messages";
+import { ThreadWorktreeIndicator } from "./sidebar/ThreadWorktreeIndicator";
 import {
   ArchiveIcon,
   BotIcon,
@@ -24,7 +26,6 @@ import {
   PrStatusTooltipContent,
   ThreadTerminalStatusButton,
   ThreadStatusLabel,
-  ThreadWorktreeIndicator,
   useLinkedThreadPullRequest,
 } from "./ThreadStatusIndicators";
 import {
@@ -425,7 +426,7 @@ function checkTaskPermission(environmentId: EnvironmentId): boolean {
     stackedThreadToast({
       type: "error",
       title: "Action unavailable",
-      description: ORCHESTRATION_OPERATE_DENIED_MESSAGE,
+      description: m(ORCHESTRATION_OPERATE_DENIED_MESSAGE),
     }),
   );
   return false;
