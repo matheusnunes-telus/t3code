@@ -2312,6 +2312,29 @@ export function ThreadsSettingsPanel() {
             }
           />
           <SettingsRow
+            {...setting("shrink-working-tabs")}
+            description="While an agent works, its tab shrinks to the project icon. It grows back when the agent finishes, needs you or fails. The tab you have open stays full. Applies to this device."
+            resetAction={
+              settings.shrinkWorkingTabs !== DEFAULT_UNIFIED_SETTINGS.shrinkWorkingTabs ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset shrink working tabs to default")}
+                  onClick={() =>
+                    updateSettings({
+                      shrinkWorkingTabs: DEFAULT_UNIFIED_SETTINGS.shrinkWorkingTabs,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.shrinkWorkingTabs}
+                onCheckedChange={(checked) => updateSettings({ shrinkWorkingTabs: checked })}
+                aria-label="Shrink working tabs"
+              />
+            }
+          />
+          <SettingsRow
             {...setting("return-finished-tabs")}
             description="Closing a tab while its agent is working only hides it until the agent finishes or needs you. Off, it stays closed. Applies to this device."
             resetAction={

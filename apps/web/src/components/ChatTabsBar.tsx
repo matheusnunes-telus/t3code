@@ -1,5 +1,4 @@
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { isListedThreadLineage, type ScopedThreadRef } from "@t3tools/contracts";
 import {
   closestCenter,
@@ -273,6 +272,7 @@ export function ChatTabsBar() {
   const returnFinishedTabs = useClientSettings((settings) => settings.returnFinishedTabs);
   const hideSettledTabs = useClientSettings((settings) => settings.hideSettledTabs);
   const syncTabsWithSidebar = useClientSettings((settings) => settings.syncTabsWithSidebar);
+  const shrinkWorkingTabs = useClientSettings((settings) => settings.shrinkWorkingTabs);
   const popClosedTab = useChatTabsStore((state) => state.popClosedTab);
   const removeTabs = useChatTabsStore((state) => state.removeTabs);
   const { settleThread, unsettleThread } = useThreadActions();
@@ -693,18 +693,26 @@ export function ChatTabsBar() {
                     ({ tab, thread, files, title, settled, iconProject: project }) => {
                       const isActive = tab.threadKey === activeThreadKey;
                       const isTemporary = temporaryTabs && tab.preview;
-                      const isRunning = thread ? !threadRuntimeCanArchive(thread.runtime) : false;
-                      const hasUnreadCompletion =
+                      // The same status the sidebar row and the collapsed rail show.
+                      const pill = thread
+                        ? resolveThreadStatusPill({
+                            thread: {
+                              ...thread,
+                              lastVisitedAt: resolveThreadLastVisitedAt(
+                                thread.lastVisitedAt,
+                                threadLastVisitedAtById[tab.threadKey],
+                              ),
+                            },
+                          })
+                        : null;
+                      // A working chat needs nothing from you, so its tab steps back to the icon
+                      // until the agent finishes, needs you or fails.
+                      const isCompact =
+                        shrinkWorkingTabs &&
+                        !isActive &&
+                        files === undefined &&
                         thread !== undefined &&
-                        resolveThreadStatusPill({
-                          thread: {
-                            ...thread,
-                            lastVisitedAt: resolveThreadLastVisitedAt(
-                              thread.lastVisitedAt,
-                              threadLastVisitedAtById[tab.threadKey],
-                            ),
-                          },
-                        })?.label === "Completed";
+                        isThreadWorking(thread);
                       const activePath = files?.filesTab.relativePath ?? null;
                       const filePath = activePath && !isScratchPath(activePath) ? activePath : null;
                       const unsaved =
@@ -716,9 +724,10 @@ export function ChatTabsBar() {
                           role="tab"
                           tabIndex={0}
                           aria-selected={isActive}
-                          aria-label={`${title}${isTemporary ? " (preview)" : ""}${settled ? " (settled)" : ""}`}
+                          aria-label={`${title}${pill ? ` (${pill.label})` : ""}${isTemporary ? " (preview)" : ""}${settled ? " (settled)" : ""}`}
                           className={cn(
-                            "group/chat-tab relative flex h-8 max-w-56 min-w-24 shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md border border-b-0 px-2.5 text-xs select-none [-webkit-app-region:no-drag]",
+                            "group/chat-tab relative flex h-8 shrink-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-t-md border border-b-0 text-xs select-none [-webkit-app-region:no-drag] motion-safe:transition-[max-width,min-width,padding] motion-safe:duration-200 motion-safe:ease-out",
+                            isCompact ? "max-w-8 min-w-8 px-2" : "max-w-56 min-w-24 px-2.5",
                             isActive
                               ? "border-border bg-background text-foreground"
                               : "border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -755,23 +764,21 @@ export function ChatTabsBar() {
                               ) : (
                                 <ProjectFavicon project={project} className="size-3.5 shrink-0" />
                               )
-                            ) : isRunning || hasUnreadCompletion ? (
+                            ) : pill ? (
                               <MessageSquareIcon
                                 aria-hidden
                                 className="size-3.5 text-muted-foreground"
                               />
                             ) : null}
-                            {isRunning ? (
+                            {pill ? (
                               <span
                                 role="img"
-                                aria-label="Working"
-                                className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-info ring-2 ring-background motion-safe:animate-status-pulse"
-                              />
-                            ) : hasUnreadCompletion ? (
-                              <span
-                                role="img"
-                                aria-label="Completed"
-                                className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-success ring-2 ring-background"
+                                aria-label={pill.label}
+                                className={cn(
+                                  "absolute -top-0.5 -right-0.5 size-1.5 rounded-full ring-2 ring-background",
+                                  pill.dotClass,
+                                  pill.pulse && "motion-safe:animate-status-pulse",
+                                )}
                               />
                             ) : null}
                           </span>
@@ -835,13 +842,9 @@ export function ChatTabsBar() {
                                   title={title}
                                   projectTitle={project?.title ?? null}
                                   status={
-                                    isRunning
-                                      ? "Working"
-                                      : hasUnreadCompletion
-                                        ? "Finished, not read yet"
-                                        : settled
-                                          ? "Settled"
-                                          : null
+                                    pill?.label === "Completed"
+                                      ? "Finished, not read yet"
+                                      : (pill?.label ?? (settled ? "Settled" : null))
                                   }
                                 />
                               </TooltipPopup>

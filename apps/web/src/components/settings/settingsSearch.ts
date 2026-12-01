@@ -509,6 +509,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["tab strip sidebar match same active unsettled agent workflow spawned subagent"],
   },
   {
+    id: "shrink-working-tabs",
+    title: "Shrink working tabs",
+    to: "/settings/threads",
+    searchTerms: ["tab strip compact icon running generating agent working status dot"],
+  },
+  {
     id: "return-finished-tabs",
     title: "Bring back closed tabs that finish",
     to: "/settings/threads",

@@ -28,6 +28,7 @@ Last synced with the official `main`: 2026-11-25.
 - Drag tabs sideways to reorder them.
 - Ctrl+Tab and Ctrl+Shift+Tab go through tabs by recent use. You can rebind them under "Chat Tabs" keybindings.
 - A green dot on a tab means it has a finished reply you haven't seen yet.
+- Tab status dots match the sidebar and the collapsed rail: working, needs approval or input, failed, plan ready and unread reply. A tab you're not on shrinks to its project icon while its agent works, and grows back when the agent finishes, needs you or fails. Turn it off with "Shrink working tabs" under Settings → Threads → Tabs.
 - An unsent new chat gets a temporary italic "New chat" tab.
 - A "+" button after the last tab opens a new tab.
 - Archiving or deleting a chat closes its tab.
