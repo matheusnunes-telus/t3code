@@ -641,7 +641,39 @@ export function buildBulkUnpinContextMenuItem(input: {
   return { id: "unpin", label: m(msg("Unpin ({count})", { count: input.pinnedCount })) };
 }
 
+/**
+ * One status list for every surface (both sidebar views, the collapsed rail, tabs): the first
+ * three groups need you, the next three are busy, then an unread reply.
+ */
+export type ThreadStatusKind =
+  | "approval"
+  | "input"
+  | "request"
+  | "limited"
+  | "failed"
+  | "plan"
+  | "woke"
+  | "working"
+  | "preparing"
+  | "waiting"
+  | "done";
+
+const NEEDS_YOU_KINDS: ReadonlySet<ThreadStatusKind> = new Set([
+  "approval",
+  "input",
+  "request",
+  "limited",
+  "failed",
+  "plan",
+  "woke",
+]);
+
+export function threadStatusNeedsYou(pill: ThreadStatusPill | null): boolean {
+  return pill !== null && NEEDS_YOU_KINDS.has(pill.kind);
+}
+
 export interface ThreadStatusPill {
+  kind: ThreadStatusKind;
   /** A `msg()` string; render it through `useMessages()`. */
   label: string;
   colorClass: string;
@@ -663,6 +695,7 @@ type ThreadStatusInput = Pick<
   lastVisitedAt?: string | null | undefined;
   pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"] | undefined;
   blockedOnThreadWait?: boolean | undefined;
+  settledOverride?: SidebarThreadSummary["settledOverride"] | undefined;
 };
 
 // Read at event time: subscribing Sidebar to terminal or modifier state re-renders every row.
@@ -1232,77 +1265,78 @@ export function resolveWorkingStartedAt(
 
 export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
+  /** When a snoozed chat woke (`threadWokeAt`); it shows Woke until you open it. */
+  wokeAt?: string | null | undefined;
 }): ThreadStatusPill | null {
   const { thread } = input;
+  const pill = (
+    kind: ThreadStatusKind,
+    label: string,
+    colorClass: string,
+    dotClass: string,
+    pulse = false,
+  ): ThreadStatusPill => ({ kind, label, colorClass, dotClass, pulse });
+  const amber = [
+    "text-amber-600 dark:text-amber-300/90",
+    "bg-amber-500 dark:bg-amber-300/90",
+  ] as const;
+  const sky = ["text-sky-600 dark:text-sky-300/80", "bg-sky-500 dark:bg-sky-300/80"] as const;
+  const red = ["text-red-600 dark:text-red-300/90", "bg-red-500 dark:bg-red-300/90"] as const;
 
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
-    return {
-      label: msg("Pending Approval"),
-      colorClass: "text-amber-600 dark:text-amber-300/90",
-      dotClass: "bg-amber-500 dark:bg-amber-300/90",
-      pulse: false,
-    };
+    return pill(
+      "approval",
+      msg("Approval", { $context: "thread status: needs approval" }),
+      ...amber,
+    );
   }
-
   if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
-    return {
-      label: msg("Awaiting Input"),
-      colorClass: "text-indigo-600 dark:text-indigo-300/90",
-      dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
-      pulse: false,
-    };
+    return pill(
+      "input",
+      msg("Input", { $context: "thread status: needs user input" }),
+      "text-indigo-600 dark:text-indigo-300/90",
+      "bg-indigo-500 dark:bg-indigo-300/90",
+    );
   }
-
   if ((thread.pendingGuestMessageCount ?? 0) > 0) {
-    return {
-      label: msg("Guest Request"),
-      colorClass: "text-guest-foreground",
-      dotClass: "bg-guest",
-      pulse: false,
-    };
+    return pill(
+      "request",
+      msg("Request", { $context: "thread status: guest request" }),
+      "text-guest-foreground",
+      "bg-guest",
+    );
   }
-
   if (
     (thread.runtime?.status === "running" && thread.blockedOnThreadWait !== true) ||
     thread.runtime?.status === "waiting"
   ) {
-    return {
-      label: msg("Working"),
-      colorClass: "text-sky-600 dark:text-sky-300/80",
-      dotClass: "bg-sky-500 dark:bg-sky-300/80",
-      pulse: true,
-    };
+    return pill("working", msg("Working", { $context: "thread status" }), ...sky, true);
   }
-
   if (
     thread.runtime?.status === "preparing" ||
     thread.runtime?.status === "starting" ||
     thread.runtime?.status === "queued"
   ) {
-    return {
-      label: msg("Connecting"),
-      colorClass: "text-sky-600 dark:text-sky-300/80",
-      dotClass: "bg-sky-500 dark:bg-sky-300/80",
-      pulse: true,
-    };
+    return pill("preparing", msg("Setting up"), ...sky, true);
   }
-
-  const waiting = {
-    label: msg("Waiting"),
-    colorClass: "text-sidebar-muted-foreground",
-    dotClass: "bg-sidebar-muted-foreground",
-    pulse: false,
-  };
+  const waiting = pill(
+    "waiting",
+    msg("Waiting", { $context: "thread status" }),
+    "text-sidebar-muted-foreground",
+    "bg-sidebar-muted-foreground",
+  );
   if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) return waiting;
 
-  // A failed run goes to the inbox even while background work holds the thread.
-  if (hasUnseenRunFailure(thread)) {
-    return {
-      label: msg("Failed"),
-      colorClass: "text-red-600 dark:text-red-300/90",
-      dotClass: "bg-red-500 dark:bg-red-300/90",
-      pulse: false,
-    };
+  if (thread.runtime?.status === "failed" && thread.runtime.lastErrorClass === "usage_limit") {
+    return pill("limited", msg("Limited", { $context: "thread status: usage limited" }), ...amber);
+  }
+  // A failed run goes to the inbox even while background work holds the thread. A runtime
+  // failure without a failed run has nothing to date it, so it stays.
+  if (
+    hasUnseenRunFailure(thread) ||
+    (thread.runtime?.status === "failed" && thread.latestRun?.status !== "failed")
+  ) {
+    return pill("failed", msg("Failed", { $context: "thread status" }), ...red);
   }
 
   if (backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])) return waiting;
@@ -1313,30 +1347,41 @@ export function resolveThreadStatusPill(input: {
     isLatestRunSettled(thread.latestRun, thread.runtime) &&
     thread.hasActionableProposedPlan;
   if (hasPlanReadyPrompt) {
-    return {
-      label: msg("Plan Ready"),
-      colorClass: "text-violet-600 dark:text-violet-300/90",
-      dotClass: "bg-violet-500 dark:bg-violet-300/90",
-      pulse: false,
-    };
+    return pill(
+      "plan",
+      msg("Plan ready"),
+      "text-violet-600 dark:text-violet-300/90",
+      "bg-violet-500 dark:bg-violet-300/90",
+    );
+  }
+
+  const wokeAt = input.wokeAt ?? null;
+  if (
+    wokeAt !== null &&
+    thread.settledOverride !== "settled" &&
+    (!thread.lastVisitedAt || Date.parse(thread.lastVisitedAt) < Date.parse(wokeAt))
+  ) {
+    return pill("woke", msg("Woke", { $context: "thread status: woke from snooze" }), ...amber);
   }
 
   if (hasUnseenCompletion(thread)) {
-    return {
-      label: msg("Completed"),
-      colorClass: "text-emerald-600 dark:text-emerald-300/90",
-      dotClass: "bg-emerald-500 dark:bg-emerald-300/90",
-      pulse: false,
-    };
+    return pill(
+      "done",
+      msg("Done", { $context: "thread status" }),
+      "text-emerald-600 dark:text-emerald-300/90",
+      "bg-emerald-500 dark:bg-emerald-300/90",
+    );
   }
 
   return null;
 }
 
+const BUSY_KINDS: ReadonlySet<ThreadStatusKind> = new Set(["working", "preparing", "waiting"]);
+
 /** The agent is busy and needs nothing from you. */
 export function isThreadWorking(thread: ThreadStatusInput): boolean {
-  const label = resolveThreadStatusPill({ thread })?.label;
-  return label === "Working" || label === "Connecting" || label === "Waiting";
+  const kind = resolveThreadStatusPill({ thread })?.kind;
+  return kind !== undefined && BUSY_KINDS.has(kind);
 }
 
 export function getFallbackThreadIdAfterDelete<

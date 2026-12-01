@@ -203,6 +203,7 @@ import {
   getThreadKeysToDeselectAfterDelete,
   useThreadSelectionStore,
 } from "../threadSelectionStore";
+import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import {
   deleteSelectedThreadEntries,
@@ -212,6 +213,7 @@ import {
   isTrailingDoubleClick,
   resolveThreadLastVisitedAt,
   resolveThreadStatusPill,
+  useSnoozeWakeClock,
   orderItemsByPreferredIds,
   useSidebarRowSubscriptionLease,
   setFileDragActive,
@@ -505,11 +507,13 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
     ? (remoteEnvLabel ?? (isDesktopLocalThread ? "Local" : "Remote"))
     : null;
   const isThreadRunning = !threadRuntimeCanArchive(thread.runtime);
+  const snoozeNow = useSnoozeWakeClock([thread]);
   const threadStatus = resolveThreadStatusPill({
     thread: {
       ...thread,
       lastVisitedAt,
     },
+    wokeAt: threadWokeAt(thread, { now: new Date(snoozeNow).toISOString() }),
   });
   const pullRequestNotice = unseenPullRequestNotice(thread.pullRequests ?? [], lastVisitedAt);
   const linkedPullRequestStatus = useLinkedThreadPullRequest(

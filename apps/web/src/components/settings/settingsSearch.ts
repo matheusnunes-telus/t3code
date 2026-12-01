@@ -515,6 +515,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["tab strip compact icon running generating agent working status dot"],
   },
   {
+    id: "highlight-tabs-needing-you",
+    title: "Highlight tabs that need you",
+    to: "/settings/threads",
+    searchTerms: [
+      "tab strip bright title approval input question plan failed limited woke attention",
+    ],
+  },
+  {
     id: "return-finished-tabs",
     title: "Bring back closed tabs that finish",
     to: "/settings/threads",

@@ -16,6 +16,7 @@ Last synced with the official `main`: 2026-11-25.
 - Projects drawn as bubbles, with collapse/expand all, pinned chats on top and settled chats dimmed.
 - Sub-projects, either folder-nested or named. You can reorder them, create one from a project row, start a new chat from a sub-project header, and drag chats between sub-projects. Long chat lists are cut short, with a "Show all" button.
 - Subagent chats are folded under their main chat, with an "N subagents" toggle.
+- Plain, Projects, the collapsed rail and the tabs use one list of chat states with the same names and colors: Approval, Input, Request, Limited, Failed, Plan ready, Woke, Setting up, Working, Waiting and Done. Before, a usage limit read "Failed" outside Plain, Plain never showed Plan ready, and only Plain showed Woke.
 - Settle and Un-settle in the chat hover actions and the right-click menu.
 - Move to project in a chat's right-click menu sends it to another project, for example from No project to T3 Custom. The chat keeps working in the folder it already uses, so its history still resumes. Turn it off in Settings, General.
 - Agents can move a chat to another project too, with the `move_to_project` action of `t3_thread_organize`. Turn it off with "Agents can move threads" in Settings, General.
@@ -28,6 +29,7 @@ Last synced with the official `main`: 2026-11-25.
 - Drag tabs sideways to reorder them.
 - Ctrl+Tab and Ctrl+Shift+Tab go through tabs by recent use. You can rebind them under "Chat Tabs" keybindings.
 - A green dot on a tab means it has a finished reply you haven't seen yet.
+- A tab that needs you (approval, an answer, a plan to review, a failure, a usage limit or a woken snooze) keeps a bright title even when it isn't open. Turn it off with "Highlight tabs that need you" under Settings → Threads → Tabs.
 - Tab status dots match the sidebar and the collapsed rail: working, needs approval or input, failed, plan ready and unread reply. A tab you're not on shrinks to its project icon while its agent works, and grows back when the agent finishes, needs you or fails. Turn it off with "Shrink working tabs" under Settings → Threads → Tabs.
 - An unsent new chat gets a temporary italic "New chat" tab.
 - A "+" button after the last tab opens a new tab.

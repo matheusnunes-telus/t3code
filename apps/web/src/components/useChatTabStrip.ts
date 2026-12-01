@@ -1,7 +1,7 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isListedThreadLineage } from "@t3tools/contracts";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { effectiveSnoozed, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 
 import { groupTabs, SCRATCH_TAB_GROUP_ID } from "../chatTabGroups";
 import { useChatTabsStore } from "../chatTabsStore";
@@ -179,7 +179,10 @@ export function useChatTabStrip() {
     groupOrder,
   );
 
+  const wokeAtOf = (thread: (typeof threads)[number]) => threadWokeAt(thread, { now: snoozeClock });
+
   return {
+    wokeAtOf,
     tabGroups,
     visibleTabs,
     settledTabs,

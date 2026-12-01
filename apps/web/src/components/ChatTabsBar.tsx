@@ -16,6 +16,7 @@ import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dn
 import { CSS } from "@dnd-kit/utilities";
 import { useAtomValue } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
+import { useMessages } from "gt-react";
 import { ClockIcon, FolderIcon, MessageSquareIcon, PlusIcon, XIcon } from "lucide-react";
 import {
   type ReactNode,
@@ -73,6 +74,7 @@ import {
   isThreadWorking,
   resolveThreadLastVisitedAt,
   resolveThreadStatusPill,
+  threadStatusNeedsYou,
 } from "./Sidebar.logic";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { SettledTabIcon } from "./SettledTabIcon";
@@ -273,6 +275,8 @@ export function ChatTabsBar() {
   const hideSettledTabs = useClientSettings((settings) => settings.hideSettledTabs);
   const syncTabsWithSidebar = useClientSettings((settings) => settings.syncTabsWithSidebar);
   const shrinkWorkingTabs = useClientSettings((settings) => settings.shrinkWorkingTabs);
+  const messages = useMessages();
+  const highlightTabsNeedingYou = useClientSettings((settings) => settings.highlightTabsNeedingYou);
   const popClosedTab = useChatTabsStore((state) => state.popClosedTab);
   const removeTabs = useChatTabsStore((state) => state.removeTabs);
   const { settleThread, unsettleThread } = useThreadActions();
@@ -296,6 +300,7 @@ export function ChatTabsBar() {
   const autoSave = useFileAutoSaveStore((state) => state.autoSave);
   const { resolvedTheme } = useTheme();
   const {
+    wokeAtOf,
     tabGroups,
     visibleTabs,
     settledTabs,
@@ -703,8 +708,11 @@ export function ChatTabsBar() {
                                 threadLastVisitedAtById[tab.threadKey],
                               ),
                             },
+                            wokeAt: wokeAtOf(thread),
                           })
                         : null;
+                      const needsYou =
+                        highlightTabsNeedingYou && !isActive && threadStatusNeedsYou(pill);
                       // A working chat needs nothing from you, so its tab steps back to the icon
                       // until the agent finishes, needs you or fails.
                       const isCompact =
@@ -724,7 +732,7 @@ export function ChatTabsBar() {
                           role="tab"
                           tabIndex={0}
                           aria-selected={isActive}
-                          aria-label={`${title}${pill ? ` (${pill.label})` : ""}${isTemporary ? " (preview)" : ""}${settled ? " (settled)" : ""}`}
+                          aria-label={`${title}${pill ? ` (${messages(pill.label)})` : ""}${isTemporary ? " (preview)" : ""}${settled ? " (settled)" : ""}`}
                           className={cn(
                             "group/chat-tab relative flex h-8 shrink-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-t-md border border-b-0 text-xs select-none [-webkit-app-region:no-drag] motion-safe:transition-[max-width,min-width,padding] motion-safe:duration-200 motion-safe:ease-out",
                             isCompact ? "max-w-8 min-w-8 px-2" : "max-w-56 min-w-24 px-2.5",
@@ -773,7 +781,7 @@ export function ChatTabsBar() {
                             {pill ? (
                               <span
                                 role="img"
-                                aria-label={pill.label}
+                                aria-label={messages(pill.label)}
                                 className={cn(
                                   "absolute -top-0.5 -right-0.5 size-1.5 rounded-full ring-2 ring-background",
                                   pill.dotClass,
@@ -799,6 +807,7 @@ export function ChatTabsBar() {
                           <span
                             className={cn(
                               "min-w-0 flex-1 truncate",
+                              needsYou && "font-medium text-foreground",
                               isTemporary && "italic",
                               settled && "opacity-70",
                             )}
@@ -842,9 +851,13 @@ export function ChatTabsBar() {
                                   title={title}
                                   projectTitle={project?.title ?? null}
                                   status={
-                                    pill?.label === "Completed"
+                                    pill?.kind === "done"
                                       ? "Finished, not read yet"
-                                      : (pill?.label ?? (settled ? "Settled" : null))
+                                      : pill
+                                        ? messages(pill.label)
+                                        : settled
+                                          ? "Settled"
+                                          : null
                                   }
                                 />
                               </TooltipPopup>

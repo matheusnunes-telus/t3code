@@ -2335,6 +2335,30 @@ export function ThreadsSettingsPanel() {
             }
           />
           <SettingsRow
+            {...setting("highlight-tabs-needing-you")}
+            description="A tab waiting for your approval, answer or plan review, or one that failed or woke, keeps a bright title like the open tab. Applies to this device."
+            resetAction={
+              settings.highlightTabsNeedingYou !==
+              DEFAULT_UNIFIED_SETTINGS.highlightTabsNeedingYou ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset highlight tabs that need you to default")}
+                  onClick={() =>
+                    updateSettings({
+                      highlightTabsNeedingYou: DEFAULT_UNIFIED_SETTINGS.highlightTabsNeedingYou,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.highlightTabsNeedingYou}
+                onCheckedChange={(checked) => updateSettings({ highlightTabsNeedingYou: checked })}
+                aria-label="Highlight tabs that need you"
+              />
+            }
+          />
+          <SettingsRow
             {...setting("return-finished-tabs")}
             description="Closing a tab while its agent is working only hides it until the agent finishes or needs you. Off, it stays closed. Applies to this device."
             resetAction={

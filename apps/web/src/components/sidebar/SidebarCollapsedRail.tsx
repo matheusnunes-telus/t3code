@@ -8,6 +8,7 @@ import {
   SquarePenIcon,
   TicketIcon,
 } from "lucide-react";
+import { useMessages } from "gt-react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 
@@ -153,7 +154,8 @@ const railTabIcon = (project: Parameters<typeof ProjectFavicon>[0]["project"] | 
 
 /** The tab strip as a column: same tabs, same order, with a small gap between project groups. */
 function RailTabs() {
-  const { tabGroups, draftTabs, activeThreadKey, routeDraftId } = useChatTabStrip();
+  const { tabGroups, draftTabs, activeThreadKey, routeDraftId, wokeAtOf } = useChatTabStrip();
+  const messages = useMessages();
   const temporaryTabs = useClientSettings((settings) => settings.temporaryTabs);
   const lastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const navigate = useNavigate();
@@ -174,12 +176,15 @@ function RailTabs() {
                       lastVisitedAtById[tab.threadKey],
                     ),
                   },
+                  wokeAt: wokeAtOf(thread),
                 })
               : null;
             return (
               <RailTab
                 key={tab.threadKey}
-                label={pill ? `${title}: ${pill.label}` : settled ? `${title}: Settled` : title}
+                label={
+                  pill ? `${title}: ${messages(pill.label)}` : settled ? `${title}: Settled` : title
+                }
                 icon={railTabIcon(iconProject)}
                 dot={pill}
                 active={tab.threadKey === activeThreadKey}

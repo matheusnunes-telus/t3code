@@ -59,6 +59,7 @@ import {
   Undo2Icon,
   UserRoundIcon,
   XIcon,
+  ListChecksIcon,
 } from "lucide-react";
 import {
   memo,
@@ -100,6 +101,8 @@ import {
   resolveSidebarRowAccessibility,
   type SidebarDropVerb,
   resolveSidebarRowStatus,
+  resolveThreadStatusPill,
+  type ThreadStatusKind,
   resolveThreadLastVisitedAt,
   shouldRecedeSidebarThread,
   resolveWorkingStartedAt,
@@ -595,7 +598,25 @@ const TOP_STATUS_ICONS = {
   failed: CircleAlertIcon,
   done: CircleCheckIcon,
   woke: AlarmClockIcon,
+  plan: ListChecksIcon,
 } as const;
+
+const TOP_STATUS_STYLES: Record<
+  ThreadStatusKind,
+  { icon: keyof typeof TOP_STATUS_ICONS; className: string }
+> = {
+  approval: { icon: "approval", className: "text-warning-foreground" },
+  input: { icon: "input", className: "text-indigo-600 dark:text-indigo-300" },
+  request: { icon: "request", className: "text-guest-foreground" },
+  limited: { icon: "failed", className: "text-warning-foreground" },
+  failed: { icon: "failed", className: "text-error-foreground" },
+  plan: { icon: "plan", className: "text-violet-600 dark:text-violet-300" },
+  woke: { icon: "woke", className: "text-warning-foreground" },
+  working: { icon: "working", className: "text-info-foreground" },
+  preparing: { icon: "working", className: "text-info-foreground" },
+  waiting: { icon: "waiting", className: "text-muted-foreground" },
+  done: { icon: "done", className: "text-success-foreground" },
+};
 
 function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
   const Icon = TOP_STATUS_ICONS[props.icon];
@@ -816,67 +837,20 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
     isActive: props.isActive,
     isSelected,
   });
-  const topStatus =
-    status === "preparing" || status === "working"
-      ? {
-          label:
-            status === "preparing"
-              ? gt("Setting up")
-              : thread.goal?.status === "active"
-                ? gt("Goal", { $context: "thread status: working on a goal" })
-                : gt("Working", { $context: "thread status" }),
-          icon: "working" as const,
-          className: "text-info-foreground",
-        }
-      : status === "waiting"
-        ? {
-            label: gt("Waiting", { $context: "thread status" }),
-            icon: "waiting" as const,
-            className: "text-muted-foreground",
-          }
-        : status === "approval"
-          ? {
-              label: gt("Approval", { $context: "thread status: needs approval" }),
-              icon: "approval" as const,
-              className: "text-warning-foreground",
-            }
-          : status === "input"
-            ? {
-                label: gt("Input", { $context: "thread status: needs user input" }),
-                icon: "input" as const,
-                className: "text-indigo-600 dark:text-indigo-300",
-              }
-            : status === "request"
-              ? {
-                  label: gt("Request", { $context: "thread status: guest request" }),
-                  icon: "request" as const,
-                  className: "text-guest-foreground",
-                }
-              : status === "limited"
-                ? {
-                    label: gt("Limited", { $context: "thread status: usage limited" }),
-                    icon: "failed" as const,
-                    className: "text-warning-foreground",
-                  }
-                : status === "failed"
-                  ? {
-                      label: gt("Failed", { $context: "thread status" }),
-                      icon: "failed" as const,
-                      className: "text-error-foreground",
-                    }
-                  : isWoke
-                    ? {
-                        label: gt("Woke", { $context: "thread status: woke from snooze" }),
-                        icon: "woke" as const,
-                        className: "text-warning-foreground",
-                      }
-                    : isUnread
-                      ? {
-                          label: gt("Done", { $context: "thread status" }),
-                          icon: "done" as const,
-                          className: "text-success-foreground",
-                        }
-                      : null;
+  // The same status list the Projects view, the collapsed rail and the tabs use.
+  const statusPill = resolveThreadStatusPill({
+    thread: { ...thread, lastVisitedAt },
+    wokeAt: isWoke ? props.wokeAt : null,
+  });
+  const topStatus = statusPill
+    ? {
+        label:
+          statusPill.kind === "working" && thread.goal?.status === "active"
+            ? gt("Goal", { $context: "thread status: working on a goal" })
+            : messages(statusPill.label),
+        ...TOP_STATUS_STYLES[statusPill.kind],
+      }
+    : null;
   const isWokeStatus = topStatus?.icon === "woke";
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({

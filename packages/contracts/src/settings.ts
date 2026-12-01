@@ -440,6 +440,7 @@ export const ClientSettingsSchema = Schema.Struct({
   returnFinishedTabs: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   syncTabsWithSidebar: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   shrinkWorkingTabs: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  highlightTabsNeedingYou: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   temporaryTabs: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   diffColorScheme: DiffColorScheme.pipe(
     Schema.withDecodingDefault(Effect.succeed("red-green" as const)),
@@ -2222,6 +2223,7 @@ export const ClientSettingsPatch = Schema.Struct({
   returnFinishedTabs: Schema.optionalKey(Schema.Boolean),
   syncTabsWithSidebar: Schema.optionalKey(Schema.Boolean),
   shrinkWorkingTabs: Schema.optionalKey(Schema.Boolean),
+  highlightTabsNeedingYou: Schema.optionalKey(Schema.Boolean),
   temporaryTabs: Schema.optionalKey(Schema.Boolean),
   diffColorScheme: Schema.optionalKey(DiffColorScheme),
   chatWidth: Schema.optionalKey(ChatWidth),

@@ -21,6 +21,7 @@ import {
   resolveSidebarThreadStatus,
   resolveThreadStatusPill,
   isThreadWorking,
+  threadStatusNeedsYou,
   resolveWindowTitleThreadStatus,
   resolveWorkingStartedAt,
   searchSidebarThreads,
@@ -487,14 +488,14 @@ describe("resolveThreadStatusPill", () => {
     const blocked = { ...baseThread, blockedOnThreadWait: true };
     expect(resolveSidebarThreadStatus(blocked)).toBe("waiting");
     expect(resolveThreadStatusPill({ thread: blocked })).toMatchObject({
-      label: "Waiting",
+      kind: "waiting",
       pulse: false,
     });
 
     const resumed = { ...blocked, blockedOnThreadWait: false };
     expect(resolveSidebarThreadStatus(resumed)).toBe("working");
     expect(resolveThreadStatusPill({ thread: resumed })).toMatchObject({
-      label: "Working",
+      kind: "working",
       pulse: true,
     });
   });
@@ -527,7 +528,7 @@ describe("resolveThreadStatusPill", () => {
         },
       }),
     ).toMatchObject({
-      label: "Waiting",
+      kind: "waiting",
       colorClass: "text-sidebar-muted-foreground",
       dotClass: "bg-sidebar-muted-foreground",
       pulse: false,
@@ -548,7 +549,7 @@ describe("resolveThreadStatusPill", () => {
           },
         },
       }),
-    ).toMatchObject({ label: "Plan Ready", pulse: false });
+    ).toMatchObject({ kind: "plan", pulse: false });
   });
 
   it("does not manufacture completed state without a client visit marker", () => {
@@ -582,7 +583,61 @@ describe("resolveThreadStatusPill", () => {
           },
         },
       }),
-    ).toMatchObject({ label: "Completed", pulse: false });
+    ).toMatchObject({ kind: "done", pulse: false });
+  });
+
+  it("shows limited, not failed, when the run hit a usage limit", () => {
+    const pill = resolveThreadStatusPill({
+      thread: {
+        ...baseThread,
+        interactionMode: "default",
+        latestRun: { ...makeLatestRun(), status: "failed" },
+        runtime: {
+          ...baseThread.runtime,
+          status: "failed",
+          activeRunId: null,
+          lastErrorClass: "usage_limit",
+        },
+      },
+    });
+    expect(pill).toMatchObject({ kind: "limited" });
+    expect(threadStatusNeedsYou(pill)).toBe(true);
+  });
+
+  it("shows woke until the chat is opened after it woke", () => {
+    const idle = {
+      ...baseThread,
+      interactionMode: "default" as const,
+      latestRun: makeLatestRun(),
+      lastVisitedAt: "2026-03-09T10:04:00.000Z",
+      runtime: { ...baseThread.runtime, status: "completed" as const, activeRunId: null },
+    };
+    expect(
+      resolveThreadStatusPill({ thread: idle, wokeAt: "2026-03-09T11:00:00.000Z" }),
+    ).toMatchObject({ kind: "woke" });
+    expect(
+      resolveThreadStatusPill({
+        thread: { ...idle, lastVisitedAt: "2026-03-09T11:30:00.000Z" },
+        wokeAt: "2026-03-09T11:00:00.000Z",
+      })?.kind,
+    ).not.toBe("woke");
+    expect(
+      resolveThreadStatusPill({
+        thread: { ...idle, settledOverride: "settled" },
+        wokeAt: "2026-03-09T11:00:00.000Z",
+      })?.kind,
+    ).not.toBe("woke");
+  });
+
+  it("counts setting up as busy, not as needing you", () => {
+    const thread = {
+      ...baseThread,
+      runtime: { ...baseThread.runtime, status: "preparing" as const },
+    };
+    const pill = resolveThreadStatusPill({ thread });
+    expect(pill).toMatchObject({ kind: "preparing", pulse: true });
+    expect(threadStatusNeedsYou(pill)).toBe(false);
+    expect(isThreadWorking(thread)).toBe(true);
   });
 
   it("shows failed, not completed, when the unseen run failed", () => {
@@ -599,7 +654,7 @@ describe("resolveThreadStatusPill", () => {
       },
     };
     expect(resolveThreadStatusPill({ thread: failed })).toMatchObject({
-      label: "Failed",
+      kind: "failed",
       pulse: false,
     });
     // The failure sends the thread to the inbox, so its pill must not say it is still waiting.
@@ -615,7 +670,7 @@ describe("resolveThreadStatusPill", () => {
       ],
     };
     expect(isSidebarThreadWorking(watching)).toBe(false);
-    expect(resolveThreadStatusPill({ thread: watching })).toMatchObject({ label: "Failed" });
+    expect(resolveThreadStatusPill({ thread: watching })).toMatchObject({ kind: "failed" });
     // A run blocked on another thread is still waiting, as its sidebar row says.
     const blocked = {
       ...watching,
@@ -623,7 +678,7 @@ describe("resolveThreadStatusPill", () => {
       blockedOnThreadWait: true,
     };
     expect(resolveSidebarThreadStatus(blocked)).toBe("waiting");
-    expect(resolveThreadStatusPill({ thread: blocked })).toMatchObject({ label: "Waiting" });
+    expect(resolveThreadStatusPill({ thread: blocked })).toMatchObject({ kind: "waiting" });
   });
 
   it("shows failed, not plan ready, when a plan run proposed a plan and then failed", () => {
@@ -637,7 +692,7 @@ describe("resolveThreadStatusPill", () => {
           runtime: { ...baseThread.runtime, status: "failed", activeRunId: null },
         },
       }),
-    ).toMatchObject({ label: "Failed" });
+    ).toMatchObject({ kind: "failed" });
   });
 
   it("drops the failed pill once the failure has been seen", () => {
@@ -1042,21 +1097,21 @@ describe("unseen completion with background work", () => {
       task: { kind: "command" },
       status: "ready",
       receded: false,
-      pill: "Completed",
+      pill: "done",
     },
     {
       roster: "dev server watchdog",
       task: { kind: "monitor" },
       status: "ready",
       receded: false,
-      pill: "Completed",
+      pill: "done",
     },
     {
       roster: "awaited command",
       task: { kind: "command", awaited: true },
       status: "waiting",
       receded: true,
-      pill: "Waiting",
+      pill: "waiting",
     },
   ] as const)("presents a completed thread with a $roster roster", (expected) => {
     const thread = presentThreadShell(localEnvironmentId, {
@@ -1082,7 +1137,7 @@ describe("unseen completion with background work", () => {
       }),
     ).toBe(expected.receded);
     expect(isSidebarThreadWorking(thread)).toBe(expected.receded);
-    expect(resolveThreadStatusPill({ thread })).toMatchObject({ label: expected.pill });
+    expect(resolveThreadStatusPill({ thread })).toMatchObject({ kind: expected.pill });
   });
 });
 
