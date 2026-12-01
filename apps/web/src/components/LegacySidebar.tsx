@@ -228,6 +228,7 @@ import {
   shouldClearThreadSelectionOnMouseDown,
   sortProjectsForSidebar,
   isSidebarSideChatThread,
+  isSidebarWorkflowStepThread,
   readEnvironmentSupportsSettlement,
 } from "./LegacySidebar.logic";
 import {
@@ -1503,6 +1504,7 @@ function useProjectThreads(project: SidebarProjectSnapshot) {
   const threadSortOrder = useClientSettings<SidebarThreadSortOrder>(
     (settings) => settings.sidebarThreadSortOrder,
   );
+  const syncTabsWithSidebar = useClientSettings((settings) => settings.syncTabsWithSidebar);
   const sidebarThreads = useThreadShellsForProjectRefs(project.memberProjectRefs);
   const threadLastVisitedAts = useUiStateStore(
     useShallow((state) =>
@@ -1549,9 +1551,12 @@ function useProjectThreads(project: SidebarProjectSnapshot) {
   );
   const orderedThreads = orderProjectThreads(sidebarThreads, threadSortOrder);
   // Subagent chats stay out of the list; each hangs off its main chat instead. Side chats
-  // live in their main chat's right panel.
+  // live in their main chat's right panel, and workflow steps in their run (like the Plain view).
   const visibleProjectThreads = orderedThreads.filter(
-    (thread) => !isSidebarSubagentThread(thread) && !isSidebarSideChatThread(thread),
+    (thread) =>
+      !isSidebarSubagentThread(thread) &&
+      !isSidebarSideChatThread(thread) &&
+      !(syncTabsWithSidebar && isSidebarWorkflowStepThread(thread)),
   );
   const subagentChildrenByParentKey = new Map<string, SidebarThreadSummary[]>();
   for (const thread of orderedThreads) {

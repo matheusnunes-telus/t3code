@@ -31,6 +31,7 @@ Last synced with the official `main`: 2026-11-25.
 - An unsent new chat gets a temporary italic "New chat" tab.
 - A "+" button after the last tab opens a new tab.
 - Archiving or deleting a chat closes its tab.
+- Tabs and the sidebar list the same active chats. A chat an agent, workflow, scheduled task or another device starts gets its tab right away, without taking focus, and un-settling a chat from the sidebar brings its tab back. Subagents, side chats and workflow steps get a tab only while open, and workflow steps no longer show in the Projects sidebar (as in Plain). Turn it off with "Keep tabs in sync with the sidebar" under Settings → Threads → Tabs.
 - A snoozed chat's tab hides until the chat wakes, unless it's the chat you have open. Turn this off under Settings → Threads → Snooze.
 - An open tab means an unsettled chat. Closing a tab settles the chat (Cmd+Shift+T reopens it and un-settles it).
 - Settled chats leave the tabs for a count at the end of the strip. Click it to list the last 25, open one, un-settle it or remove it. A settled chat you open shows its project icon in gray with a check and keeps its tab only while it is open. Turn this off under Settings → Threads → Tabs.

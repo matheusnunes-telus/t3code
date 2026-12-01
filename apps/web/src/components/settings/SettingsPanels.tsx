@@ -2289,6 +2289,29 @@ export function ThreadsSettingsPanel() {
             }
           />
           <SettingsRow
+            {...setting("sync-tabs-with-sidebar")}
+            description="Every active chat in the sidebar gets a tab, even one an agent or workflow started. Subagents and workflow steps get one only while open, and workflow steps leave the sidebar. Applies to this device."
+            resetAction={
+              settings.syncTabsWithSidebar !== DEFAULT_UNIFIED_SETTINGS.syncTabsWithSidebar ? (
+                <SettingResetButton
+                  ariaLabel={gt("Reset keep tabs in sync with the sidebar to default")}
+                  onClick={() =>
+                    updateSettings({
+                      syncTabsWithSidebar: DEFAULT_UNIFIED_SETTINGS.syncTabsWithSidebar,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.syncTabsWithSidebar}
+                onCheckedChange={(checked) => updateSettings({ syncTabsWithSidebar: checked })}
+                aria-label="Keep tabs in sync with the sidebar"
+              />
+            }
+          />
+          <SettingsRow
             {...setting("return-finished-tabs")}
             description="Closing a tab while its agent is working only hides it until the agent finishes or needs you. Off, it stays closed. Applies to this device."
             resetAction={

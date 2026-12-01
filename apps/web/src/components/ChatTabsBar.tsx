@@ -1,6 +1,6 @@
 import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { isListedThreadLineage, type ScopedThreadRef } from "@t3tools/contracts";
 import {
   closestCenter,
   DndContext,
@@ -34,6 +34,7 @@ import {
   stepRecentTabCycle,
 } from "../chatTabCycle";
 import { moveGroupId } from "../chatTabGroups";
+import { sidebarTabChanges } from "../chatTabVisibility";
 import { useChatTabsStore } from "../chatTabsStore";
 import { deriveProjectIdentity } from "../projectIdentity";
 import { projectIconColorClassName } from "../projectIconColors";
@@ -271,6 +272,7 @@ export function ChatTabsBar() {
   const temporaryTabs = useClientSettings((settings) => settings.temporaryTabs);
   const returnFinishedTabs = useClientSettings((settings) => settings.returnFinishedTabs);
   const hideSettledTabs = useClientSettings((settings) => settings.hideSettledTabs);
+  const syncTabsWithSidebar = useClientSettings((settings) => settings.syncTabsWithSidebar);
   const popClosedTab = useChatTabsStore((state) => state.popClosedTab);
   const removeTabs = useChatTabsStore((state) => state.removeTabs);
   const { settleThread, unsettleThread } = useThreadActions();
@@ -328,12 +330,78 @@ export function ChatTabsBar() {
   useEffect(() => {
     if (routeDraftThreadKey) lastDraftThreadKeyRef.current = routeDraftThreadKey;
   }, [routeDraftThreadKey]);
+  // A subagent, side chat or workflow step has no sidebar row, so it keeps a tab only while open.
+  const isReadingUnlisted =
+    syncTabsWithSidebar &&
+    activeThread !== undefined &&
+    !isListedThreadLineage(activeThread.lineage);
   useEffect(() => {
-    if (!activeThreadKey || isReadingSettled) return;
+    if (!activeThreadKey || isReadingSettled || isReadingUnlisted) return;
     const promotedFromDraft = lastDraftThreadKeyRef.current === activeThreadKey;
     if (promotedFromDraft) lastDraftThreadKeyRef.current = null;
     openTab(activeThreadKey, { permanent: promotedFromDraft || !temporaryTabs });
-  }, [activeThreadKey, isReadingSettled, temporaryTabs, openTab]);
+  }, [activeThreadKey, isReadingSettled, isReadingUnlisted, temporaryTabs, openTab]);
+
+  // A closed tab's chat settles on the server a moment later; until its settle times change
+  // (settled, or settled and undone), the sync must not bring the tab back.
+  const [closedSettleTimes, setClosedSettleTimes] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  );
+  const settleTimesOf = (thread: ThreadShell) => `${thread.settledAt}|${thread.unsettledAt}`;
+  const settlingKeys = new Set(
+    [...closedSettleTimes].flatMap(([threadKey, times]) => {
+      const thread = threadByKey.get(threadKey);
+      return thread && !isThreadSettled(thread) && settleTimesOf(thread) === times
+        ? [threadKey]
+        : [];
+    }),
+  );
+  const sidebarSync = syncTabsWithSidebar
+    ? sidebarTabChanges({
+        tabs,
+        threads: [...threadByKey].map(([threadKey, thread]) => ({
+          threadKey,
+          listed: isListedThreadLineage(thread.lineage),
+          settled: isThreadSettled(thread),
+          archived: thread.archivedAt !== null,
+        })),
+        activeThreadKey,
+        settlingKeys,
+      })
+    : { add: [], remove: [] };
+  const sidebarAddSignature = sidebarSync.add.join("|");
+  const sidebarRemoveSignature = sidebarSync.remove.join("|");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- chats start and wake on the server, so the stored tabs follow the thread list
+  useEffect(() => {
+    if (sidebarAddSignature.length === 0) return;
+    for (const threadKey of sidebarAddSignature.split("|")) openTab(threadKey, { permanent: true });
+  }, [sidebarAddSignature, openTab]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tabs stored before the sync rule may name chats the sidebar doesn't list
+  useEffect(() => {
+    if (sidebarRemoveSignature.length === 0) return;
+    removeTabs(new Set(sidebarRemoveSignature.split("|")));
+  }, [sidebarRemoveSignature, removeTabs]);
+  const forgetClosedSettle = (threadKey: string) =>
+    setClosedSettleTimes((previous) => {
+      if (!previous.has(threadKey)) return previous;
+      const next = new Map(previous);
+      next.delete(threadKey);
+      return next;
+    });
+  const settleClosedTab = (
+    threadKey: string,
+    thread: ThreadShell,
+    ref: ScopedThreadRef,
+    options?: { readonly suggestJiraDone?: boolean },
+  ) => {
+    if (syncTabsWithSidebar) {
+      setClosedSettleTimes((previous) => new Map(previous).set(threadKey, settleTimesOf(thread)));
+    }
+    void settleThread(ref, options).then((result) => {
+      // Not settled, so the chat is still active and the sync brings its tab back.
+      if (result._tag !== "Success") forgetClosedSettle(threadKey);
+    });
+  };
 
   // A tab closed while its agent worked is a normal tab again once the agent is done, so a
   // later run doesn't hide it.
@@ -423,11 +491,12 @@ export function ChatTabsBar() {
     }
     if (isThreadSettled(thread)) {
       closeTab(threadKey);
-    } else if (returnFinishedTabs && isThreadWorking(thread)) {
+    } else if ((returnFinishedTabs || syncTabsWithSidebar) && isThreadWorking(thread)) {
+      // The server won't settle a working chat, so with the sync on its tab must come back.
       closeTabUntilDone(threadKey);
     } else {
       closeTab(threadKey);
-      void settleThread(ref);
+      settleClosedTab(threadKey, thread, ref);
     }
   };
 
@@ -439,7 +508,9 @@ export function ChatTabsBar() {
     if (!ref) return;
     const next = visibleNeighbor(threadKey);
     closeTab(threadKey);
-    void settleThread(ref, { suggestJiraDone: false });
+    const thread = threadByKey.get(threadKey);
+    if (thread) settleClosedTab(threadKey, thread, ref, { suggestJiraDone: false });
+    else void settleThread(ref, { suggestJiraDone: false });
     if (threadKey === activeThreadKey) void navigateToThreadKey(next);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Jira applies cards on the server after the click, so settling follows its snapshot, not a handler.

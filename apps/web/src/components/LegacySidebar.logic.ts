@@ -148,6 +148,13 @@ export function isSidebarSubagentThread(thread: Pick<SidebarThreadSummary, "line
   return thread.lineage.relationshipToParent === "subagent";
 }
 
+/** A workflow run's agent steps live inside the run's view. */
+export function isSidebarWorkflowStepThread(
+  thread: Pick<SidebarThreadSummary, "lineage">,
+): boolean {
+  return thread.lineage.workflowStep === true;
+}
+
 /** Side chats live in their main chat's right panel, so the sidebar never lists them. */
 export function isSidebarSideChatThread(thread: Pick<SidebarThreadSummary, "lineage">): boolean {
   return thread.lineage.sideChat === true;

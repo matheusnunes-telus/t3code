@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { type ChatTabState, MAX_SETTLED_TABS, resolveChatTabVisibility } from "./chatTabVisibility";
+import {
+  type ChatTabState,
+  MAX_SETTLED_TABS,
+  resolveChatTabVisibility,
+  sidebarTabChanges,
+  type SidebarTabThread,
+} from "./chatTabVisibility";
 import type { ChatTab } from "./chatTabsStore";
 
 const idle: ChatTabState = { settledAt: null, snoozed: false, working: false };
@@ -89,5 +95,68 @@ describe("resolveChatTabVisibility", () => {
     const result = resolve(many, { tabs: keys.map((key) => tab(key)) });
     expect(result.settledKeys).toHaveLength(MAX_SETTLED_TABS);
     expect(result.overflowKeys).toEqual(["chat-0"]);
+  });
+});
+
+describe("unlisted chats in the strip", () => {
+  const unlisted: ChatTabState = { ...idle, listed: false };
+
+  it("shows a subagent or workflow step only while it is open", () => {
+    expect(resolve({ step: unlisted }, { activeThreadKey: "step" }).shown).toEqual(["step"]);
+    expect(
+      resolve({ step: unlisted, open: idle }, { tabs: [tab("step"), tab("open")] }).shown,
+    ).toEqual(["open"]);
+  });
+
+  it("shows the open unlisted chat with settled tabs left in the strip", () => {
+    expect(
+      resolve({ step: unlisted }, { activeThreadKey: "step", hideSettledTabs: false }).shown,
+    ).toEqual(["step"]);
+  });
+});
+
+describe("sidebarTabChanges", () => {
+  const thread = (threadKey: string, extra?: Partial<SidebarTabThread>): SidebarTabThread => ({
+    threadKey,
+    listed: true,
+    settled: false,
+    archived: false,
+    ...extra,
+  });
+  const changes = (
+    threads: SidebarTabThread[],
+    input?: Partial<Parameters<typeof sidebarTabChanges>[0]>,
+  ) =>
+    sidebarTabChanges({
+      tabs: [],
+      threads,
+      activeThreadKey: null,
+      settlingKeys: new Set(),
+      ...input,
+    });
+
+  it("adds a tab for an active chat an agent or workflow started", () => {
+    expect(changes([thread("spawned"), thread("mine")], { tabs: [tab("mine")] }).add).toEqual([
+      "spawned",
+    ]);
+  });
+
+  it("leaves settled, archived and unlisted chats without a tab", () => {
+    const result = changes([
+      thread("settled", { settled: true }),
+      thread("archived", { archived: true }),
+      thread("subagent", { listed: false }),
+    ]);
+    expect(result.add).toEqual([]);
+  });
+
+  it("waits while a closed tab's chat is settling", () => {
+    expect(changes([thread("closing")], { settlingKeys: new Set(["closing"]) }).add).toEqual([]);
+  });
+
+  it("drops stored tabs of unlisted chats unless open", () => {
+    const threads = [thread("step", { listed: false }), thread("subagent", { listed: false })];
+    const tabs = [tab("step"), tab("subagent"), tab("unloaded")];
+    expect(changes(threads, { tabs, activeThreadKey: "subagent" }).remove).toEqual(["step"]);
   });
 });

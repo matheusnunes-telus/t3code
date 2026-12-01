@@ -503,6 +503,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["settle tab strip top bar hide closed count list"],
   },
   {
+    id: "sync-tabs-with-sidebar",
+    title: "Keep tabs in sync with the sidebar",
+    to: "/settings/threads",
+    searchTerms: ["tab strip sidebar match same active unsettled agent workflow spawned subagent"],
+  },
+  {
     id: "return-finished-tabs",
     title: "Bring back closed tabs that finish",
     to: "/settings/threads",

@@ -1,4 +1,5 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { isListedThreadLineage } from "@t3tools/contracts";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 
@@ -34,6 +35,7 @@ export function useChatTabStrip() {
   const routeTarget = useThreadRouteTarget();
   const hideSnoozedTabs = useClientSettings((settings) => settings.hideSnoozedTabs);
   const hideSettledTabs = useClientSettings((settings) => settings.hideSettledTabs);
+  const syncTabsWithSidebar = useClientSettings((settings) => settings.syncTabsWithSidebar);
   const snoozeClock = new Date(useSnoozeWakeClock(threads)).toISOString();
   const filesTabsByDraftId = useFilesTabsStore((state) => state.tabsByDraftId);
   const draftThreadsByThreadKey = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
@@ -116,6 +118,7 @@ export function useChatTabStrip() {
         settledAt: isThreadSettled(thread) ? (thread.settledAt ?? thread.updatedAt) : null,
         snoozed: effectiveSnoozed(thread, { now: snoozeClock }),
         working: isThreadWorking(thread),
+        listed: !syncTabsWithSidebar || isListedThreadLineage(thread.lineage),
       };
     },
   });
