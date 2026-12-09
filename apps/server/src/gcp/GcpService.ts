@@ -16,6 +16,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -149,6 +150,7 @@ export const make = Effect.gen(function* () {
   const changes = yield* PubSub.sliding<void>(1);
   const checkLock = yield* Semaphore.make(1);
   const signInLock = yield* Semaphore.make(1);
+  const signInFiber = yield* Ref.make<Fiber.Fiber<void, never> | null>(null);
   // Whether a run's commit contains a merge never changes, so each pair is asked once.
   const containsCache = new Map<string, boolean>();
 
@@ -290,17 +292,26 @@ export const make = Effect.gen(function* () {
     if (gcloud === null) {
       return yield* new GcpError({ message: "gcloud isn't installed, or T3 can't find it." });
     }
-    yield* fork(
+    // A second click starts over: the browser may have opened the wrong profile, and the old
+    // link stops working once its gcloud process is gone.
+    yield* signInLock.withPermits(1)(
       Effect.gen(function* () {
-        yield* setAuth({ signingIn: true });
-        yield* run(gcloud, ["auth", "login", "--update-adc", "--quiet"], "10 minutes");
-        yield* setAuth({ signingIn: false });
-        yield* checkLogin;
-      }).pipe(
-        Effect.ensuring(Ref.update(auth, (current) => ({ ...current, signingIn: false }))),
-        // A second click while the browser is open would start a second login.
-        signInLock.withPermitsIfAvailable(1),
-      ),
+        const previous = yield* Ref.getAndSet(signInFiber, null);
+        if (previous !== null) yield* Fiber.interrupt(previous);
+        const fiber = yield* Effect.gen(function* () {
+          yield* setAuth({ signingIn: true });
+          yield* run(gcloud, ["auth", "login", "--update-adc", "--quiet"], "10 minutes");
+          yield* setAuth({ signingIn: false });
+          yield* checkLogin;
+        }).pipe(
+          Effect.ensuring(Ref.update(auth, (current) => ({ ...current, signingIn: false }))),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("Google Cloud sign-in failed.").pipe(Effect.annotateLogs({ cause })),
+          ),
+          Effect.forkIn(scope),
+        );
+        yield* Ref.set(signInFiber, fiber);
+      }),
     );
   });
 
