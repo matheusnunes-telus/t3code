@@ -1,4 +1,5 @@
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
+import { useMessages } from "gt-react";
 import { resolveThreadCurrentPullRequestLink } from "@t3tools/client-runtime/thread-pull-requests";
 import { Spinner } from "~/components/ui/spinner";
 import { m } from "~/i18n/messages";
@@ -207,7 +208,6 @@ import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import {
   deleteSelectedThreadEntries,
-  filterSidebarV2VisibleThreads,
   resolveAdjacentThreadId,
   isSidebarNestedLinkClick,
   isTrailingDoubleClick,
@@ -232,6 +232,7 @@ import {
   isSidebarSideChatThread,
   isSidebarWorkflowStepThread,
   readEnvironmentSupportsSettlement,
+  filterSidebarV2VisibleThreads,
 } from "./LegacySidebar.logic";
 import {
   isThreadPinned,
@@ -1690,6 +1691,7 @@ function useProjectThreadPanel(input: {
 }
 
 const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjectItemProps) {
+  const messages = useMessages();
   const {
     project,
     isThreadListExpanded,
@@ -1743,7 +1745,6 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
   const rangeSelectTo = useThreadSelectionStore((state) => state.rangeSelectTo);
   const clearSelection = useThreadSelectionStore((state) => state.clearSelection);
   const removeFromSelection = useThreadSelectionStore((state) => state.removeFromSelection);
-  const setSelectionAnchor = useThreadSelectionStore((state) => state.setAnchor);
   const { copyToClipboard: copyThreadIdToClipboard } = useCopyToClipboard<{
     threadId: ThreadId;
   }>({
@@ -2258,7 +2259,6 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
     if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
       clearSelection();
     }
-    setSelectionAnchor(scopedThreadKey(threadRef));
     if (isMobile) {
       setOpenMobile(false);
     }
@@ -2316,7 +2316,6 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
     if (currentSelectionCount > 0) {
       clearSelection();
     }
-    setSelectionAnchor(threadKey);
     if (isMobile) {
       setOpenMobile(false);
     }
@@ -2951,7 +2950,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
                 <TooltipTrigger
                   render={
                     <span
-                      aria-label={projectStatus.label}
+                      aria-label={messages(projectStatus.label)}
                       className={`-ml-0.5 relative inline-flex size-3.5 shrink-0 items-center justify-center ${projectStatus.colorClass}`}
                     />
                   }
@@ -2965,7 +2964,7 @@ const SidebarProjectItem = memo(function SidebarProjectItem(props: SidebarProjec
                   </span>
                   <ChevronRightIcon className="absolute inset-0 m-auto size-3.5 text-icon-muted opacity-0 transition-opacity duration-150 group-hover/project-header:opacity-100" />
                 </TooltipTrigger>
-                <TooltipPopup side="top">{projectStatus.label}</TooltipPopup>
+                <TooltipPopup side="top">{messages(projectStatus.label)}</TooltipPopup>
               </Tooltip>
             ) : (
               <ChevronRightIcon
@@ -4106,7 +4105,6 @@ export default function LegacySidebar({ routeReveal }: { routeReveal: SidebarRou
   const desktopUpdateState = useDesktopUpdateState();
   const [desktopUpdateActionPending, setDesktopUpdateActionPending] = useState(false);
   const clearSelection = useThreadSelectionStore((s) => s.clearSelection);
-  const setSelectionAnchor = useThreadSelectionStore((s) => s.setAnchor);
   const platform = navigator.platform;
   const {
     projectsLength,
@@ -4153,7 +4151,6 @@ export default function LegacySidebar({ routeReveal }: { routeReveal: SidebarRou
     if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
       clearSelection();
     }
-    setSelectionAnchor(scopedThreadKey(threadRef));
     if (isMobile) {
       setOpenMobile(false);
     }
@@ -4464,7 +4461,7 @@ export default function LegacySidebar({ routeReveal }: { routeReveal: SidebarRou
         attachProjectListAutoAnimateRef={attachProjectListAutoAnimateRef}
         projectsLength={projectsLength}
       />
-      <SidebarChromeFooter />
+      <SidebarChromeFooter isElectron={isElectron} />
     </RevealActiveRowContext>
   );
 }

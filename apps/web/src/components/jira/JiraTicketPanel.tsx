@@ -15,6 +15,7 @@ import {
   PencilLineIcon,
   TicketIcon,
 } from "lucide-react";
+import { useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -121,6 +122,7 @@ function TicketPullRequests({
   threadIds: ReadonlyArray<ThreadId>;
 }) {
   const shells = useThreadShells();
+  const messages = useMessages();
   const [showAll, setShowAll] = useState(false);
   const pullRequests = shells
     .filter((shell) => shell.environmentId === environmentId && threadIds.includes(shell.id))
@@ -139,7 +141,7 @@ function TicketPullRequests({
         end={counts
           .map(
             ({ state, count }) =>
-              `${count} ${PULL_REQUEST_STATE_PRESENTATION[state].label.toLowerCase()}`,
+              `${count} ${messages(PULL_REQUEST_STATE_PRESENTATION[state].label).toLowerCase()}`,
           )
           .join(" · ")}
       >
@@ -187,7 +189,7 @@ function TicketPullRequests({
                       </span>
                     </TooltipTrigger>
                     <TooltipPopup>
-                      {presentation.label} · {pr.repository}
+                      {messages(presentation.label)} · {pr.repository}
                     </TooltipPopup>
                   </Tooltip>
                 </li>

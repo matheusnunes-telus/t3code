@@ -95,9 +95,7 @@ export function ChatStatusDialog(props: {
               {modelName ?? "Unknown"}
               {effort ? <span className="text-muted-foreground"> · {effort} effort</span> : null}
             </Row>
-            <Row label="Permissions">
-              {RUNTIME_MODE_LABELS[props.runtimeMode]}
-            </Row>
+            <Row label="Permissions">{RUNTIME_MODE_LABELS[props.runtimeMode]}</Row>
             <Row label="Folder">
               <span className="font-mono text-xs">
                 {props.cwd ?? "No project (scratch folder)"}
